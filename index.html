@@ -1273,7 +1273,7 @@
   var publishTimer = null;
   function schedulePublish() {
     clearTimeout(publishTimer);
-    publishTimer = setTimeout(publishState, 3000);
+    publishTimer = setTimeout(publishState, 15000);
   }
   var LABEL_LIST = ["好き", "大好き", "愛してる"];
   var PET_LIST = ["rabbit", "cat", "dog", "panda"];
@@ -1361,7 +1361,7 @@
       everConnected = true;
       statusEl.classList.add("online");
       statusText.textContent = "リアルタイム接続中";
-      client.subscribe([topicState, topicEvent, topicPresence + "/+"], { qos: 1 });
+      client.subscribe([topicState, topicEvent, topicPresence + "/+"], { qos: 0 });
       publishPresence();
       // wait for the retained state to arrive and merge before publishing,
       // otherwise a browser with stale local data overwrites the shared state
@@ -1423,7 +1423,7 @@
   function queueEvent(press) {
     eventQueue.push(press);
     if (eventTimer) return;
-    eventTimer = setTimeout(flushEvents, 250);
+    eventTimer = setTimeout(flushEvents, 800);
   }
   function flushEvents() {
     eventTimer = null;
@@ -1431,7 +1431,7 @@
     if (!client || !client.connected) { eventTimer = setTimeout(flushEvents, 1000); return; }
     var batch = eventQueue;
     eventQueue = [];
-    client.publish(topicEvent, JSON.stringify({ batch: batch }), { qos: 1 });
+    client.publish(topicEvent, JSON.stringify({ batch: batch }), { qos: 0 });
   }
 
   // ---- actions ----
