@@ -424,7 +424,7 @@
         <button id="backupBtn">バックアップ</button>
         <button id="restoreBtn">復元</button>
         <input type="file" id="restoreFile" accept=".json,.txt,application/json,text/plain" hidden>
-        <button id="installBtn">アプリ化</button>
+        <button id="installBtn">インストール</button>
         <button id="guideBtn">ガイド</button>
       </div>
       <button id="resetBtn" class="reset">リセット</button>
@@ -921,7 +921,7 @@
     { text: "ペットはタップで撫でられるよ。‹ › やスワイプで切り替えもできる", target: function () { return document.getElementById("petArea"); } },
     { text: "カレンダーは日ごとのポイント。濃い日ほどたくさん押した日だよ", info: true, target: function () { return document.querySelector(".calendar"); } },
     { text: "「設定」を開いてみて。テーマ変更はここだよ", target: function () { return document.getElementById("settingsBtn"); } },
-    { text: "「アプリ化」を押すとホーム画面に入れられるよ。出ないときはブラウザのメニューから「ホーム画面に追加」だよ", info: true, target: function () { return document.getElementById("installBtn"); } }
+    { text: "「インストール」を押すとホーム画面に入れられるよ。出ないときはブラウザのメニューから「ホーム画面に追加」だよ", info: true, target: function () { return document.getElementById("installBtn"); } }
   ];
   function clearGuideTarget() {
     document.querySelectorAll(".guide-target").forEach(function (el) {
