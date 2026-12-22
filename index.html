@@ -152,8 +152,13 @@
     display: flex; flex-direction: column; align-items: center; gap: 2px;
     padding: 6px 0 10px; cursor: pointer; user-select: none; -webkit-user-select: none;
   }
-  #petArt { line-height: 0; animation: petHop 1.6s ease-in-out infinite; }
-  #petArt svg { image-rendering: pixelated; }
+  #petRow { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+  .pet-one { text-align: center; line-height: 1.2; opacity: .75; }
+  .pet-one.selected { opacity: 1; }
+  .pet-one .art { line-height: 0; }
+  .pet-one.selected .art { animation: petHop 1.6s ease-in-out infinite; }
+  .pet-one svg { image-rendering: pixelated; }
+  .pet-one .cap { font-size: 10px; color: var(--muted); font-weight: 700; margin-top: 2px; }
   @keyframes petHop {
     0%, 100% { transform: translateY(0); }
     30% { transform: translateY(-7px); }
@@ -275,7 +280,7 @@
   <div class="status" id="status"><span class="dot"></span><span id="statusText">接続中…</span></div>
 
   <section class="pet" id="petArea" title="タップしてみて">
-    <div id="petArt"></div>
+    <div id="petRow"></div>
     <div class="pet-info">
       <div class="pet-name" id="petName">ふたりのペット</div>
       <div class="pet-next" id="petNext"></div>
@@ -291,7 +296,7 @@
       </div>
       <div class="set-row">
         <span>ペット</span>
-        <div class="theme-row" id="speciesRow"></div>
+        <div class="theme-row" id="speciesRow" style="grid-template-columns:repeat(2,1fr)"></div>
       </div>
       <div class="pet-next" style="text-align:center;margin-bottom:8px">ペットを変えると、ふたりの画面で一緒に変わるよ</div>
       <div id="zukanList"></div>
@@ -431,7 +436,7 @@
   // ---- state ----
   // presses: [{id, player, label, points, ts}] — merged by id, so two phones
   // pressing at the same time never lose points.
-  var state = { epoch: 0, names: ["りくと", "ゆな"], namesAt: 0, pet: "rabbit", petAt: 0, presses: [] };
+  var state = { epoch: 0, names: ["りくと", "ゆな"], namesAt: 0, pet: "rabbit", petAt: 0, petPoints: null, presses: [] };
   try {
     var saved = JSON.parse(localStorage.getItem(storageKey) || "null");
     if (saved && Array.isArray(saved.presses)) state = saved;
@@ -665,20 +670,62 @@
     PET_STAGE_DEFS.forEach(function (st, i) { if (sum >= st.at) idx = i; });
     return idx;
   }
+  function ensurePetPoints(totalSum) {
+    if (!state.petPoints) {
+      // existing points belong to the rabbit (the first pet)
+      state.petPoints = { rabbit: Math.max(0, totalSum) };
+    }
+  }
+  function speciesPoints(id) {
+    return (state.petPoints && state.petPoints[id]) || 0;
+  }
   var petShownKey = "";
   function renderPet(sum) {
+    ensurePetPoints(sum);
     var species = currentSpecies();
-    var idx = petStageIndex(sum);
+    var pts = speciesPoints(species);
+    var idx = petStageIndex(pts);
     var next = PET_STAGE_DEFS[idx + 1];
     document.getElementById("petName").textContent =
       "ふたりのペット・" + petStageName(species, idx);
     document.getElementById("petNext").textContent = next
-      ? "あと" + (next.at - sum) + "pで「" + petStageName(species, idx + 1) + "」に育つよ"
-      : "最終形態！すごい！";
-    var key = species + ":" + idx;
+      ? SPECIES[species].label + " " + pts.toLocaleString() + "p／あと" + (next.at - pts) +
+        "pで「" + petStageName(species, idx + 1) + "」に育つよ"
+      : SPECIES[species].label + "は最終形態！次のペットを育てよう";
+    var key = species + "|" + Object.keys(SPECIES).map(function (id) {
+      return id + ":" + petStageIndex(speciesPoints(id)) + ":" + speciesPoints(id);
+    }).join("|");
     if (key === petShownKey) return;
     petShownKey = key;
-    document.getElementById("petArt").innerHTML = petSvg(species, idx, PET_STAGE_DEFS[idx].size);
+    var row = document.getElementById("petRow");
+    row.innerHTML = "";
+    Object.keys(SPECIES).forEach(function (id) {
+      var p = speciesPoints(id);
+      var st = petStageIndex(p);
+      var div = document.createElement("div");
+      div.className = "pet-one" + (id === species ? " selected" : "");
+      div.innerHTML = '<div class="art"></div><div class="cap"></div>';
+      div.querySelector(".art").innerHTML =
+        petSvg(id, st, id === species ? PET_STAGE_DEFS[st].size : 44);
+      div.querySelector(".cap").textContent =
+        SPECIES[id].label + " " + p.toLocaleString() + "p";
+      div.title = "タップで" + SPECIES[id].label + "を育てる";
+      div.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (state.pet === id) {
+          burst(3, ev.clientX, ev.clientY, true);
+          playSound(10, false);
+          return;
+        }
+        state.pet = id;
+        state.petAt = Date.now();
+        petShownKey = "";
+        render();
+        publishState();
+        toast(SPECIES[id].label + "を育てるよ");
+      });
+      row.appendChild(div);
+    });
   }
   document.getElementById("petArea").addEventListener("click", function (ev) {
     if (ev.target.id === "zukanBtn") return;
@@ -691,13 +738,13 @@
   var zukanBackdrop = document.getElementById("zukanBackdrop");
   function renderZukan() {
     var species = currentSpecies();
-    var sum = totals().sum;
-    var idx = petStageIndex(sum);
+    ensurePetPoints(totals().sum);
+    var idx = petStageIndex(speciesPoints(species));
     var row = document.getElementById("speciesRow");
     row.innerHTML = "";
     Object.keys(SPECIES).forEach(function (id) {
       var b = document.createElement("button");
-      b.textContent = SPECIES[id].label;
+      b.textContent = SPECIES[id].label + " " + speciesPoints(id).toLocaleString() + "p";
       b.className = id === species ? "selected" : "";
       b.addEventListener("click", function () {
         if (state.pet === id) return;
@@ -720,7 +767,7 @@
       div.querySelector(".art").innerHTML = petSvg(species, i, 56);
       div.querySelector("b").textContent = petStageName(species, i) + (i === idx ? "（いまここ）" : "");
       div.querySelector(".info div").textContent =
-        st.at === 0 ? "はじまり" : "合計" + st.at.toLocaleString() + "pで進化";
+        st.at === 0 ? "はじまり" : SPECIES[species].label + "に" + st.at.toLocaleString() + "pで進化";
       list.appendChild(div);
     });
   }
@@ -1014,6 +1061,15 @@
         state.petAt = incoming.petAt;
         added = true;
       }
+      if (incoming.petPoints) {
+        if (!state.petPoints) state.petPoints = {};
+        Object.keys(incoming.petPoints).forEach(function (id) {
+          if ((incoming.petPoints[id] || 0) > (state.petPoints[id] || 0)) {
+            state.petPoints[id] = incoming.petPoints[id];
+            added = true;
+          }
+        });
+      }
       if (added) publishState(); // share the merged union back
     } else {
       publishState(); // ours is newer (e.g. after reset)
@@ -1073,6 +1129,9 @@
           if (p && p.id && !seenEventIds[p.id]) {
             seenEventIds[p.id] = true;
             state.presses.push(p);
+            ensurePetPoints(totals().sum - p.points);
+            var petId = SPECIES[p.pet] ? p.pet : "rabbit";
+            state.petPoints[petId] = Math.max(0, (state.petPoints[petId] || 0) + p.points);
             added.push(p);
             addedPoints += p.points;
           }
@@ -1114,8 +1173,10 @@
     }
     var press = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-      player: me, label: label, points: points, ts: Date.now()
+      player: me, label: label, points: points, ts: Date.now(), pet: currentSpecies()
     };
+    ensurePetPoints(totals().sum);
+    state.petPoints[press.pet] = (state.petPoints[press.pet] || 0) + points;
     var before = totals().sum;
     state.presses.push(press);
     seenEventIds[press.id] = true;
@@ -1256,10 +1317,13 @@
     for (var i = state.presses.length - 1; i >= 0; i--) {
       var p = state.presses[i];
       if (p.player === me && p.points > 0 && !cancelled[p.id]) {
+        var undoPet = SPECIES[p.pet] ? p.pet : "rabbit";
         state.presses.push({
           id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-          player: me, label: p.label, points: -p.points, ts: Date.now(), targetId: p.id
+          player: me, label: p.label, points: -p.points, ts: Date.now(), targetId: p.id, pet: undoPet
         });
+        ensurePetPoints(totals().sum);
+        state.petPoints[undoPet] = Math.max(0, (state.petPoints[undoPet] || 0) - p.points);
         render();
         publishState();
         toast("ひとつ戻したよ");
@@ -1356,7 +1420,7 @@
       map[key][4] += (p.points > 0 ? 1 : -1) * (p.n || 1);
     });
     var a = Object.values(map).filter(function (row) { return row[3] !== 0 || row[4] !== 0; });
-    return JSON.stringify({ v: 2, names: state.names, a: a });
+    return JSON.stringify({ v: 2, names: state.names, pet: state.pet, petPoints: state.petPoints, a: a });
   }
 
   document.getElementById("backupBtn").addEventListener("click", function () {
@@ -1395,7 +1459,7 @@
       if (!confirm("いまのポイントをバックアップの内容に戻す？")) return;
       state = {
         epoch: state.epoch + 1, names: data.names,
-        namesAt: Date.now(), pet: state.pet, petAt: state.petAt, presses: presses
+        namesAt: Date.now(), pet: data.pet || state.pet, petAt: Date.now(), petPoints: data.petPoints || state.petPoints, presses: presses
       };
       render();
       publishState();
@@ -1408,7 +1472,7 @@
   document.getElementById("resetBtn").addEventListener("click", function () {
     if (!confirm("ポイントを全部0に戻す？ふたりとも消えるよ")) return;
     if (!confirm("本当にいいの？いまの合計は" + totals().sum + "pだよ。消したら戻せないよ")) return;
-    state = { epoch: state.epoch + 1, names: state.names, namesAt: state.namesAt, pet: state.pet, petAt: state.petAt, presses: [] };
+    state = { epoch: state.epoch + 1, names: state.names, namesAt: state.namesAt, pet: state.pet, petAt: state.petAt, petPoints: {}, presses: [] };
     render();
     publishState();
     toast("リセットしたよ");
