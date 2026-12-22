@@ -1220,9 +1220,9 @@
       state.presses.forEach(function (p) {
         if (p.player === i && p.ts >= startOfDay.getTime()) today += p.points;
       });
-      div.querySelector(".counts").textContent =
-        "好き×" + (c["好き"] || 0) + "　大好き×" + (c["大好き"] || 0) + "　愛してる×" + (c["愛してる"] || 0) +
-        "　今日+" + today + "p";
+      div.querySelector(".counts").innerHTML =
+        "<span>好き×" + (c["好き"] || 0) + "</span><span>大好き×" + (c["大好き"] || 0) + "</span>" +
+        "<span>愛してる×" + (c["愛してる"] || 0) + "</span><span>今日+" + today + "p</span>";
       div.addEventListener("click", function () {
         me = i;
       advanceGuide(0);
