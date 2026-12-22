@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>好きポイント</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e5457b">
+<link rel="icon" type="image/png" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="ふたりで好きボタンを押して、好きポイントをためるアプリ。好き1p・大好き3p・愛してる10p。">
 <style>
 
@@ -223,6 +230,9 @@
     border-radius: 999px; width: 34px; height: 34px; font-size: 14px; font-weight: 800;
     font-family: inherit; cursor: pointer;
   }
+  .guide-body { font-size: 14px; line-height: 1.6; font-weight: 400; }
+  .guide-body p { margin: 12px 0; }
+  .guide-note { color: var(--muted); font-size: 12px; }
   .set-divider { border-top: 1px dashed var(--border-soft); margin: 12px 0; }
   .set-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .set-buttons button {
@@ -378,6 +388,8 @@
         <button id="renameBtn">名前変更</button>
         <button id="backupBtn">バックアップ</button>
         <button id="restoreBtn">復元</button>
+        <button id="installBtn">アプリ化</button>
+        <button id="guideBtn">ガイド</button>
       </div>
       <button id="resetBtn" class="reset">リセット</button>
     </section>
@@ -415,6 +427,22 @@
   </section>
 
 </main>
+<div class="modal-backdrop" id="guideBackdrop" hidden>
+  <section class="settings modal zukan-modal">
+    <div class="modal-head">
+      <h2>はじめかた</h2>
+      <button id="guideClose" aria-label="閉じる">✕</button>
+    </div>
+    <div class="guide-body">
+      <p><b>1. 名前を決める</b><br>設定の「名前変更」でふたりの名前を入れて、自分の名前のカードをタップしてね。</p>
+      <p><b>2. ボタンを押す</b><br>好き +1p／大好き +3p／愛してる +10p。好きは長押しで連打できるよ。</p>
+      <p><b>3. ペットを育てる</b><br>押したポイントでペットが育つ。‹ › やスワイプで、うさぎ・ねこ・いぬ・ぱんだを切り替えられるよ。</p>
+      <p><b>4. アプリとして入れる</b><br>設定の「アプリ化」から、ホーム画面に追加できるよ。出ないときはブラウザのメニューから「ホーム画面に追加」を選んでね。</p>
+      <p class="guide-note">このリンクがふたりの合言葉だよ。他の人に送らないでね。</p>
+    </div>
+    <button id="guideOk" class="reset" style="background:var(--accent);box-shadow:none">はじめる</button>
+  </section>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -459,7 +487,7 @@
   // ---- state ----
   // presses: [{id, player, label, points, ts}] — merged by id, so two phones
   // pressing at the same time never lose points.
-  var state = { epoch: 0, names: ["りくと", "ゆな"], namesAt: 0, pet: "rabbit", petAt: 0, petPoints: null, presses: [] };
+  var state = { epoch: 0, names: ["プレイヤー1", "プレイヤー2"], namesAt: 0, pet: "rabbit", petAt: 0, petPoints: null, presses: [] };
   try {
     var saved = JSON.parse(localStorage.getItem(storageKey) || "null");
     if (saved && Array.isArray(saved.presses)) state = saved;
@@ -841,6 +869,41 @@
   zukanBackdrop.addEventListener("click", function (ev) {
     if (ev.target === zukanBackdrop) zukanBackdrop.hidden = true;
   });
+
+  // ---- PWA install + first-time guide ----
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* ignore */ });
+  }
+  var deferredInstall = null;
+  window.addEventListener("beforeinstallprompt", function (ev) {
+    ev.preventDefault();
+    deferredInstall = ev;
+  });
+  document.getElementById("installBtn").addEventListener("click", function () {
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      deferredInstall.userChoice.then(function () { deferredInstall = null; });
+    } else {
+      toast("ブラウザのメニューから「ホーム画面に追加」を選んでね");
+    }
+  });
+  var guideBackdrop = document.getElementById("guideBackdrop");
+  function closeGuide() {
+    guideBackdrop.hidden = true;
+    localStorage.setItem("suki-points:guideSeen", "1");
+  }
+  document.getElementById("guideClose").addEventListener("click", closeGuide);
+  document.getElementById("guideOk").addEventListener("click", closeGuide);
+  guideBackdrop.addEventListener("click", function (ev) {
+    if (ev.target === guideBackdrop) closeGuide();
+  });
+  document.getElementById("guideBtn").addEventListener("click", function () {
+    document.getElementById("settingsBackdrop").hidden = true;
+    guideBackdrop.hidden = false;
+  });
+  if (!localStorage.getItem("suki-points:guideSeen")) {
+    guideBackdrop.hidden = false;
+  }
 
   // ---- calendar ----
   var calCursor = new Date(); calCursor.setDate(1);
