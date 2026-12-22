@@ -908,7 +908,7 @@
   });
   var guideStep = -1;
   var GUIDE_STEPS = [
-    { text: "まず、自分の名前のカードをタップしてね", target: function () { return document.querySelector("#players .player"); } },
+    { text: "まず、自分の名前のカードをタップしてね", target: function () { return document.getElementById("players"); } },
     { text: "つぎに「好き」ボタンを押してみて（長押しで連打もできるよ）", target: function () { return document.querySelector('.love[data-points="1"]'); } },
     { text: "ペットは › やスワイプで切り替えられるよ。押してみて", target: function () { return document.getElementById("petNextBtn"); } },
     { text: "さいごに「設定」を開いてみて。テーマやアプリ化はここだよ", target: function () { return document.getElementById("settingsBtn"); } }
