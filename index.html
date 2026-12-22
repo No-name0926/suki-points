@@ -663,11 +663,16 @@
     var sp = SPECIES[species] || SPECIES.rabbit;
     if (idx === 1) return sp.baby;
     if (idx === 4) return overlayRibbon(sp.adult);
-    if (idx === 5) return ["....G.GG.G....", "....GGGGGG...."].concat(sp.adult);
+    if (idx === 5) {
+      var crown = ["....G.GG.G....", "....GGGGGG...."];
+      if (species !== "rabbit") crown.push("..............");
+      return crown.concat(sp.adult);
+    }
     if (idx === 6 || idx === 7 || idx === 8) {
       var top = idx === 8
         ? ["....G.GG.G....", "....GGGGGG....", "....GGGGGG...."]
         : ["....GGGGGG...."];
+      if (species !== "rabbit") top.push("..............");
       var rows = top.concat(sp.adult);
       var wing = idx === 8 ? "GG" : "SS";
       rows = rows.map(function (row, i) {
