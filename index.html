@@ -434,13 +434,12 @@
       <div class="set-divider"></div>
       <div class="set-buttons">
         <button id="shareBtn">招待</button>
-        <button id="renameBtn">名前変更</button>
-        <button id="backupBtn">バックアップ</button>
-        <button id="restoreBtn">復元</button>
-        <input type="file" id="restoreFile" accept=".json,.txt,application/json,text/plain" hidden>
-        <button id="installBtn">インストール</button>
-        <button id="guideBtn">ガイド</button>
         <button id="joinBtn">部屋に参加</button>
+        <button id="renameBtn">名前変更</button>
+        <button id="installBtn">インストール</button>
+        <button id="backupOpenBtn">バックアップ</button>
+        <button id="guideBtn">ガイド</button>
+        <input type="file" id="restoreFile" accept=".json,.txt,application/json,text/plain" hidden>
       </div>
       <button id="resetBtn" class="reset">リセット</button>
       <button id="settingsClose" class="faint-close">閉じる</button>
@@ -462,6 +461,17 @@
         <button id="snsShareBtn">シェア</button>
       </div>
       <button id="inviteClose" class="faint-close">閉じる</button>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="backupBackdrop" hidden>
+    <section class="settings modal invite-modal" role="dialog" aria-modal="true" aria-label="バックアップ">
+      <div class="modal-head"><h2>バックアップ</h2></div>
+      <div class="set-buttons invite-buttons">
+        <button id="backupBtn">保存</button>
+        <button id="restoreBtn">読み込み</button>
+      </div>
+      <button id="backupClose" class="faint-close">閉じる</button>
     </section>
   </div>
 
@@ -938,6 +948,15 @@
     ev.preventDefault();
     deferredInstall = ev;
   });
+  document.getElementById("backupOpenBtn").addEventListener("click", function () {
+    document.getElementById("backupBackdrop").hidden = false;
+  });
+  document.getElementById("backupClose").addEventListener("click", function () {
+    document.getElementById("backupBackdrop").hidden = true;
+  });
+  document.getElementById("backupBackdrop").addEventListener("click", function (event) {
+    if (event.target === this) this.hidden = true;
+  });
   document.getElementById("joinBtn").addEventListener("click", function () {
     var input = prompt("参加する部屋のコードを入れてね（リンクの #room= の後ろの文字）");
     if (!input) return;
@@ -978,7 +997,7 @@
       bar.hidden = true;
       guideStep = -1;
       localStorage.setItem("suki-points:guideSeen", "1");
-      ["settingsBackdrop", "inviteBackdrop", "zukanBackdrop"].forEach(function (id) {
+      ["settingsBackdrop", "inviteBackdrop", "backupBackdrop", "zukanBackdrop"].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.hidden = true;
       });
