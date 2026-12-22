@@ -1608,7 +1608,7 @@
   var lastPingAt = 0;
   function queueEvent(press) {
     var now = Date.now();
-    if (client && client.connected && now - lastPingAt >= 180) {
+    if (client && client.connected && now - lastPingAt >= 120) {
       lastPingAt = now;
       client.publish(topicEvent, JSON.stringify({
         ping: { player: press.player, label: press.label, points: press.points }
@@ -1616,7 +1616,7 @@
     }
     eventQueue.push(press);
     if (eventTimer) return;
-    eventTimer = setTimeout(flushEvents, 800);
+    eventTimer = setTimeout(flushEvents, 250);
   }
   function flushEvents() {
     eventTimer = null;
