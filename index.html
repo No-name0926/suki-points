@@ -228,8 +228,16 @@
   .modal-head h2 { font-size: 24px; margin: 0; }
   .invite-modal { margin-top: 24vh; }
   .invite-label { text-align: center; color: var(--muted); font-weight: 700; margin: 10px 0 2px; }
-  .invite-code { text-align: center; font-size: 34px; font-weight: 900; letter-spacing: 2px; margin: 0 0 16px; word-break: break-all; }
-  .invite-buttons { grid-template-columns: 1fr; }
+  .invite-code-box {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    border: 2px solid var(--border-soft); border-radius: 16px;
+    padding: 12px 16px; margin: 4px 0 16px; background: var(--card-soft);
+  }
+  .invite-code { font-size: 30px; font-weight: 900; letter-spacing: 2px; word-break: break-all; }
+  .invite-code-box button {
+    border: none; background: none; color: var(--accent); cursor: pointer;
+    padding: 6px; display: flex; flex-shrink: 0;
+  }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .modal-head h2 { font-size: 24px; margin: 0; }
   .modal-head button {
@@ -443,11 +451,15 @@
     <section class="settings modal invite-modal" role="dialog" aria-modal="true" aria-label="招待">
       <div class="modal-head"><h2>招待</h2></div>
       <p class="invite-label">部屋コード</p>
-      <p class="invite-code" id="inviteCode"></p>
+      <div class="invite-code-box">
+        <span class="invite-code" id="inviteCode"></span>
+        <button id="copyCodeBtn" aria-label="コピー">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+        </button>
+      </div>
       <div class="set-buttons invite-buttons">
-        <button id="copyCodeBtn">コードをコピー</button>
-        <button id="copyLinkBtn">リンクをコピー</button>
-        <button id="snsShareBtn">SNSでシェア</button>
+        <button id="copyLinkBtn">リンク</button>
+        <button id="snsShareBtn">シェア</button>
       </div>
       <button id="inviteClose" class="faint-close">閉じる</button>
     </section>
