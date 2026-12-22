@@ -799,7 +799,14 @@
     var suf = PET_STAGE_DEFS[idx].suffix;
     return (suf ? suf : "") + SPECIES[species].label;
   }
-  function overlayRibbon(map) {
+  function overlayRibbon(map, species) {
+    if (species !== "rabbit") {
+      var w = map[0].length;
+      var cx = Math.floor(w / 2);
+      var top = new Array(w).fill(".");
+      top[cx - 2] = "R"; top[cx - 1] = "R"; top[cx] = "R"; top[cx + 1] = "R";
+      return [top.join("")].concat(map);
+    }
     var rows = map.slice();
     var y = Math.min(3, rows.length - 1);
     var row = rows[y].split("");
@@ -812,7 +819,7 @@
     if (idx === 0) return PET_EGG;
     var sp = SPECIES[species] || SPECIES.rabbit;
     if (idx === 1) return sp.baby;
-    if (idx === 4) return overlayRibbon(sp.adult);
+    if (idx === 4) return overlayRibbon(sp.adult, species);
     if (idx === 5) {
       var crown = ["....G.GG.G....", "....GGGGGG...."];
       if (species !== "rabbit") crown.push("..............");
@@ -836,7 +843,7 @@
       }
       if (idx === 8) {
         // rainbow ribbon
-        var y = Math.min(7, rows.length - 1);
+        var y = species === "rabbit" ? 6 : 4;
         var row = rows[y].split("");
         var cx = Math.floor(row.length / 2);
         row[cx - 2] = "R"; row[cx - 1] = "O"; row[cx] = "G"; row[cx + 1] = "S"; row[cx + 2] = "R";
