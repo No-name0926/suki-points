@@ -38,11 +38,11 @@
     --accent:#3ec6a7; --accent2:#2dd4bf; --accent-deep:#0f766e; --accent-soft:#5eead4;
     --border-soft:#2f4a40; --bar-bg:#243b33; --btn-text:#7ee8c7; --dot-pattern:rgba(255,255,255,.06);
   }
-  :root[data-theme="snow"] {
-    --bg1:#ffffff; --bg2:#fdf2f5; --bg3:#f7e3ea;
-    --ink:#4a3340; --muted:#9a7b88; --card:#ffffff; --card-soft:rgba(255,255,255,.9);
-    --accent:#e5457b; --accent2:#f472a0; --accent-deep:#c2185b; --accent-soft:#f9a8c0;
-    --border-soft:#ecd3dc; --bar-bg:#f6e3ea; --btn-text:#c2436f; --dot-pattern:rgba(229,69,123,.06);
+  :root[data-theme="lemon"] {
+    --bg1:#fffef5; --bg2:#fdf6d8; --bg3:#f7e8ae;
+    --ink:#5a4a1f; --muted:#a08c4f; --card:#ffffff; --card-soft:rgba(255,255,255,.9);
+    --accent:#e0a800; --accent2:#f2c230; --accent-deep:#b8860b; --accent-soft:#f2d06b;
+    --border-soft:#ecd98f; --bar-bg:#f6ebc0; --btn-text:#9a7400; --dot-pattern:rgba(224,168,0,.10);
   }
   :root[data-theme="sky"] {
     --bg1:#ffffff; --bg2:#eef6fd; --bg3:#dcecfa;
@@ -56,11 +56,11 @@
     --accent:#a78bfa; --accent2:#c4b5fd; --accent-deep:#7c5cd6; --accent-soft:#c4b5fd;
     --border-soft:#453a66; --bar-bg:#332a52; --btn-text:#d6c9ff; --dot-pattern:rgba(255,255,255,.06);
   }
-  :root[data-theme="sakura-dark"] {
-    --bg1:#1d1218; --bg2:#2a1822; --bg3:#3a2030;
-    --ink:#fff0f4; --muted:#cf9fb2; --card:#33202b; --card-soft:rgba(51,32,43,.9);
-    --accent:#ff8fb5; --accent2:#ffb7cd; --accent-deep:#e0568a; --accent-soft:#ffb7cd;
-    --border-soft:#553447; --bar-bg:#452c3a; --btn-text:#ffc7d8; --dot-pattern:rgba(255,255,255,.06);
+  :root[data-theme="aka-dark"] {
+    --bg1:#160d0d; --bg2:#221212; --bg3:#331818;
+    --ink:#fff2f0; --muted:#c49a94; --card:#2e1b1b; --card-soft:rgba(46,27,27,.9);
+    --accent:#ff6b5e; --accent2:#ff9a8a; --accent-deep:#d63d2e; --accent-soft:#ffb3a8;
+    --border-soft:#57302c; --bar-bg:#452625; --btn-text:#ffc0b5; --dot-pattern:rgba(255,255,255,.06);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { background: var(--bg); }
@@ -83,11 +83,12 @@
   }
   h1::before { content: "♡ "; color: var(--accent2); }
   h1::after { content: " ♡"; color: var(--accent2); }
+  .theme-set-row { flex-direction: column; align-items: stretch; gap: 8px; }
   .theme-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; }
   .theme-row button {
     border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text);
-    border-radius: 999px; padding: 0 2px; height: 42px; width: 100%; box-sizing: border-box; font-size: 14px; font-weight: 800;
-    font-family: inherit; cursor: pointer; white-space: nowrap;
+    border-radius: 999px; padding: 0 2px; height: 42px; width: 100%; box-sizing: border-box; font-size: 13px; font-weight: 800;
+    font-family: inherit; cursor: pointer; white-space: nowrap; overflow: hidden;
   }
   .theme-row button.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
   h1 { text-align: center; font-size: 28px; margin: 8px 0 2px; letter-spacing: .04em; }
@@ -459,17 +460,17 @@
         <input type="range" id="volumeRange" min="0" max="100" step="1">
         <span id="volumeValue"></span>
       </label>
-      <div class="set-row">
+      <div class="set-row theme-set-row">
         <span>テーマ</span>
         <div class="theme-row" id="themeRow">
           <button data-theme="pink">ピンク</button>
           <button data-theme="mint">ミント</button>
           <button data-theme="night">夜空</button>
           <button data-theme="mint-dark">ミント夜</button>
-          <button data-theme="snow">ゆき</button>
+          <button data-theme="lemon">レモン</button>
           <button data-theme="sky">そら</button>
           <button data-theme="violet-dark">むらさき夜</button>
-          <button data-theme="sakura-dark">さくら夜</button>
+          <button data-theme="aka-dark">あか夜</button>
         </div>
       </div>
       <div class="set-divider"></div>
