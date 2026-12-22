@@ -6,42 +6,79 @@
 <title>好きポイント</title>
 <meta name="description" content="ふたりで好きボタンを押して、好きポイントをためるアプリ。好き1p・大好き3p・愛してる10p。">
 <style>
+
+  :root, :root[data-theme="pink"] {
+    --bg1:#fff7f9; --bg2:#ffe7ef; --bg3:#ffd9e6;
+    --ink:#5b2a3a; --muted:#a35d74; --card:#ffffff; --card-soft:rgba(255,255,255,.78);
+    --accent:#e5457b; --accent2:#f472a0; --accent-deep:#c2185b; --accent-soft:#f9a8c0;
+    --border-soft:#f3b8cb; --bar-bg:#ffe0ea; --btn-text:#c2436f; --dot-pattern:rgba(229,69,123,.10);
+  }
+  :root[data-theme="mint"] {
+    --bg1:#f4fbf7; --bg2:#dcf3e6; --bg3:#c8ecd9;
+    --ink:#23453a; --muted:#5d8577; --card:#ffffff; --card-soft:rgba(255,255,255,.8);
+    --accent:#12a594; --accent2:#3ec6a7; --accent-deep:#0b7a6c; --accent-soft:#8fe0cd;
+    --border-soft:#a9dfcf; --bar-bg:#d8f2e7; --btn-text:#0b7a6c; --dot-pattern:rgba(18,165,148,.12);
+  }
+  :root[data-theme="night"] {
+    --bg1:#1d1b33; --bg2:#2a2450; --bg3:#3b2d63;
+    --ink:#f3efff; --muted:#b9aede; --card:#322b57; --card-soft:rgba(58,50,99,.82);
+    --accent:#ff7aa8; --accent2:#c084fc; --accent-deep:#e5457b; --accent-soft:#a78bfa;
+    --border-soft:#5b4f8f; --bar-bg:#453b73; --btn-text:#ffb7cd; --dot-pattern:rgba(255,255,255,.14);
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; min-height: 100dvh;
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
-    background: linear-gradient(160deg, #fff5f7 0%, #ffe4ec 55%, #ffd6e4 100%);
-    color: #5b2a3a; display: flex; justify-content: center;
+    background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%); position: relative;
+    color: var(--ink); display: flex; justify-content: center;
     padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
   }
-  main { width: 100%; max-width: 480px; }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background-image: radial-gradient(var(--dot-pattern) 1.6px, transparent 1.7px);
+    background-size: 26px 26px;
+  }
+  main { width: 100%; max-width: 480px; position: relative; }
+  .total, .player, .calendar, .history, .settings {
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 10px 28px rgba(90, 40, 70, .10);
+  }
+  h1::before { content: "♡ "; color: var(--accent2); }
+  h1::after { content: " ♡"; color: var(--accent2); }
+  .theme-row { display: flex; gap: 8px; }
+  .theme-row button {
+    border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text);
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 800;
+    font-family: inherit; cursor: pointer;
+  }
+  .theme-row button.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
   h1 { text-align: center; font-size: 28px; margin: 8px 0 2px; letter-spacing: .04em; }
-  .sub { text-align: center; color: #a35d74; font-size: 13px; margin-bottom: 14px; }
-  .status { text-align: center; font-size: 12px; margin-bottom: 12px; color: #a35d74; }
+  .sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .status { text-align: center; font-size: 12px; margin-bottom: 12px; color: var(--muted); }
   .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ccc; margin-right: 6px; vertical-align: 1px; }
   .status.online .dot { background: #3ecf6f; }
   .total {
-    background: #fff; border-radius: 24px; padding: 18px; text-align: center;
+    background: var(--card); border-radius: 24px; padding: 18px; text-align: center;
     box-shadow: 0 8px 24px rgba(230, 90, 130, .18); margin-bottom: 14px;
   }
-  .total .label { font-size: 13px; color: #a35d74; }
-  .total .points { font-size: 52px; font-weight: 800; line-height: 1.1; color: #e5457b; }
+  .total .label { font-size: 13px; color: var(--muted); }
+  .total .points { font-size: 52px; font-weight: 800; line-height: 1.1; color: var(--accent); }
   .total .level { font-size: 14px; font-weight: 700; }
-  .total .next { font-size: 12px; color: #a35d74; margin-top: 6px; }
-  .bar { height: 10px; background: #ffe0ea; border-radius: 999px; margin-top: 8px; overflow: hidden; }
-  .bar > div { height: 100%; background: linear-gradient(90deg, #f472a0, #e5457b); border-radius: 999px; transition: width .4s; }
+  .total .next { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .bar { height: 10px; background: var(--bar-bg); border-radius: 999px; margin-top: 8px; overflow: hidden; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 999px; transition: width .4s; }
   .players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
   .player {
-    background: rgba(255,255,255,.75); border: 3px solid transparent; border-radius: 20px;
+    background: var(--card-soft); border: 3px solid transparent; border-radius: 20px;
     padding: 14px 10px; text-align: center; cursor: pointer; transition: border-color .15s, transform .1s;
   }
   .player:active { transform: scale(.97); }
-  .player.selected { border-color: #e5457b; background: #fff; }
+  .player.selected { border-color: var(--accent); background: var(--card); }
   .player .name { font-weight: 800; font-size: 17px; word-break: break-all; }
-  .player .p { font-size: 30px; font-weight: 800; color: #e5457b; line-height: 1.2; }
-  .player .counts { font-size: 11px; color: #a35d74; }
+  .player .p { font-size: 30px; font-weight: 800; color: var(--accent); line-height: 1.2; }
+  .player .counts { font-size: 11px; color: var(--muted); }
   .player .lead { font-size: 11px; font-weight: 800; color: #f59e0b; min-height: 14px; }
-  .who { text-align: center; font-size: 13px; color: #a35d74; margin-bottom: 10px; }
+  .who { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
   .buttons { display: grid; gap: 12px; margin-bottom: 16px; }
   button.love {
     border: none; border-radius: 999px; padding: 18px; font-size: 20px; font-weight: 800;
@@ -51,40 +88,40 @@
   }
   button.love:active { transform: scale(.95); }
   button.love small { display: block; font-size: 12px; font-weight: 700; opacity: .9; }
-  .b1 { background: linear-gradient(135deg, #f9a8c0, #f472a0); }
-  .b3 { background: linear-gradient(135deg, #f472a0, #e5457b); }
-  .b10 { background: linear-gradient(135deg, #e5457b, #c2185b); font-size: 23px; padding: 22px; }
+  .b1 { background: linear-gradient(135deg, var(--accent-soft), var(--accent2)); }
+  .b3 { background: linear-gradient(135deg, var(--accent2), var(--accent)); }
+  .b10 { background: linear-gradient(135deg, var(--accent), var(--accent-deep)); font-size: 23px; padding: 22px; }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
   .row button {
-    border: 2px solid #f3b8cb; background: #fff; color: #c2436f; border-radius: 999px;
+    border: 2px solid #f3b8cb; background: var(--card); color: #c2436f; border-radius: 999px;
     padding: 9px 16px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer;
   }
-  .history { background: rgba(255,255,255,.8); border-radius: 20px; padding: 14px 16px; margin-top: 14px; }
+  .history { background: var(--card-soft); border-radius: 20px; padding: 14px 16px; margin-top: 14px; }
   .history h2 { font-size: 14px; margin: 0 0 8px; }
   .history ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
-  .history li { padding: 5px 0; border-bottom: 1px dashed #f6cfdc; display: flex; justify-content: space-between; }
+  .history li { padding: 5px 0; border-bottom: 1px dashed var(--border-soft); display: flex; justify-content: space-between; }
   .history li:last-child { border-bottom: none; }
-  .history .empty { color: #a35d74; font-size: 13px; }
-  .calendar { background: rgba(255,255,255,.8); border-radius: 20px; padding: 14px 16px; margin-top: 14px; }
+  .history .empty { color: var(--muted); font-size: 13px; }
+  .calendar { background: var(--card-soft); border-radius: 20px; padding: 14px 16px; margin-top: 14px; }
   .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .cal-head h2 { font-size: 15px; margin: 0; }
   .cal-head button {
-    border: 2px solid #f3b8cb; background: #fff; color: #c2436f; border-radius: 999px;
+    border: 2px solid #f3b8cb; background: var(--card); color: #c2436f; border-radius: 999px;
     width: 34px; height: 34px; font-size: 18px; font-weight: 800; font-family: inherit; cursor: pointer;
   }
   .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-  .cal-week div { text-align: center; font-size: 11px; color: #a35d74; padding: 2px 0; }
+  .cal-week div { text-align: center; font-size: 11px; color: var(--muted); padding: 2px 0; }
   .cal-day {
     aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column;
     align-items: center; justify-content: center; font-size: 12px; cursor: pointer;
-    background: rgba(229,69,123,.05); color: #5b2a3a; border: 2px solid transparent;
+    background: var(--bar-bg); color: var(--ink); border: 2px solid transparent;
   }
   .cal-day .d { font-weight: 700; line-height: 1.1; }
   .cal-day .pts { font-size: 9px; line-height: 1.1; opacity: .9; }
-  .cal-day.today { border-color: #e5457b; }
-  .cal-day.selected { border-color: #5b2a3a; }
+  .cal-day.today { border-color: var(--accent); }
+  .cal-day.selected { border-color: var(--ink); }
   .cal-day.blank { background: transparent; cursor: default; }
-  .cal-detail { font-size: 13px; color: #a35d74; text-align: center; margin-top: 10px; min-height: 18px; }
+  .cal-detail { font-size: 13px; color: var(--muted); text-align: center; margin-top: 10px; min-height: 18px; }
   button.reset {
     display: block; width: 100%; margin-top: 22px; border: none; border-radius: 999px;
     padding: 14px; font-size: 15px; font-weight: 800; font-family: inherit; cursor: pointer;
@@ -92,17 +129,17 @@
   }
   button.reset:active { transform: scale(.97); }
   .settings {
-    background: rgba(255,255,255,.85); border-radius: 20px; padding: 14px 18px;
+    background: var(--card-soft); border-radius: 20px; padding: 14px 18px;
     margin-bottom: 16px; font-size: 14px; font-weight: 700;
   }
   .set-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
   .set-row span:first-child { width: 52px; }
-  .set-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: #e5457b; }
-  .set-row input[type="range"] { flex: 1; accent-color: #e5457b; }
+  .set-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+  .set-row input[type="range"] { flex: 1; accent-color: var(--accent); }
   .history-toggle {
     display: flex; justify-content: space-between; align-items: center; width: 100%;
     background: none; border: none; font-family: inherit; font-size: 14px; font-weight: 800;
-    color: #5b2a3a; cursor: pointer; padding: 2px 0;
+    color: var(--ink); cursor: pointer; padding: 2px 0;
   }
   .heart {
     position: fixed; pointer-events: none; z-index: 50; font-size: 26px;
@@ -110,7 +147,7 @@
     text-shadow: 0 2px 8px rgba(229,69,123,.35);
   }
   .sparkle {
-    position: fixed; pointer-events: none; z-index: 50; color: #ffb7cd;
+    position: fixed; pointer-events: none; z-index: 50; color: var(--accent-soft);
     animation: sparklePop 1s ease-out forwards;
   }
   @keyframes sparklePop {
@@ -119,7 +156,7 @@
     100% { transform: translate(var(--dx), var(--dy)) scale(1.2) rotate(120deg); opacity: 0; }
   }
   .ring {
-    position: fixed; pointer-events: none; z-index: 49; border: 3px solid rgba(229,69,123,.55);
+    position: fixed; pointer-events: none; z-index: 49; border: 3px solid var(--accent); opacity: .55;
     border-radius: 50%; transform: translate(-50%,-50%);
     animation: ringGrow .7s ease-out forwards;
   }
@@ -133,7 +170,7 @@
     100% { transform: translateY(-180px) scale(1.3) rotate(14deg); opacity: 0; }
   }
   .pop {
-    position: fixed; pointer-events: none; z-index: 51; font-weight: 800; color: #e5457b;
+    position: fixed; pointer-events: none; z-index: 51; font-weight: 800; color: var(--accent);
     font-size: 24px; text-shadow: 0 2px 0 #fff; animation: floatUp 1.2s ease-out forwards;
   }
   .toast {
@@ -184,6 +221,14 @@
       <input type="range" id="volumeRange" min="0" max="100" step="1">
       <span id="volumeValue"></span>
     </label>
+    <div class="set-row">
+      <span>テーマ</span>
+      <div class="theme-row" id="themeRow">
+        <button data-theme="pink">ピンク</button>
+        <button data-theme="mint">ミント</button>
+        <button data-theme="night">夜空</button>
+      </div>
+    </div>
   </section>
 
   <section class="calendar">
@@ -330,7 +375,7 @@
         if (calSelected === key) cell.classList.add("selected");
         if (pts > 0) {
           var intensity = Math.min(1, Math.log10(pts + 1) / 4);
-          cell.style.background = "rgba(229,69,123," + (0.10 + 0.85 * intensity).toFixed(2) + ")";
+          cell.style.background = "color-mix(in srgb, var(--accent) " + Math.round(10 + 85 * intensity) + "%, transparent)";
           if (intensity > 0.5) cell.style.color = "#fff";
         }
         cell.innerHTML = '<div class="d"></div><div class="pts"></div>';
@@ -693,6 +738,18 @@
     localStorage.setItem("suki-points:volume", String(volume));
   });
   volumeRange.addEventListener("change", function () { playSound(3, false); });
+
+  function applyTheme(name) {
+    document.documentElement.dataset.theme = name;
+    localStorage.setItem("suki-points:theme", name);
+    document.querySelectorAll("#themeRow button").forEach(function (b) {
+      b.classList.toggle("selected", b.dataset.theme === name);
+    });
+  }
+  applyTheme(localStorage.getItem("suki-points:theme") || "pink");
+  document.querySelectorAll("#themeRow button").forEach(function (b) {
+    b.addEventListener("click", function () { applyTheme(b.dataset.theme); });
+  });
 
   document.getElementById("historyToggle").addEventListener("click", function () {
     var body = document.getElementById("historyBody");
