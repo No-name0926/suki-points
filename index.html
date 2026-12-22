@@ -152,13 +152,16 @@
     display: flex; flex-direction: column; align-items: center; gap: 2px;
     padding: 6px 0 10px; cursor: pointer; user-select: none; -webkit-user-select: none;
   }
-  #petRow { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
-  .pet-one { text-align: center; line-height: 1.2; opacity: .75; }
-  .pet-one.selected { opacity: 1; }
-  .pet-one .art { line-height: 0; }
-  .pet-one.selected .art { animation: petHop 1.6s ease-in-out infinite; }
-  .pet-one svg { image-rendering: pixelated; }
-  .pet-one .cap { font-size: 10px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+  .pet-carousel { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  #petArt { line-height: 0; min-width: 112px; text-align: center; animation: petHop 1.6s ease-in-out infinite; }
+  #petArt svg { image-rendering: pixelated; }
+  .pet-arrow {
+    border: none; background: none; color: var(--muted); font-size: 30px; font-weight: 800;
+    font-family: inherit; cursor: pointer; padding: 8px 10px; line-height: 1;
+  }
+  .pet-dots { display: flex; gap: 6px; justify-content: center; margin: 2px 0 4px; }
+  .pet-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--border-soft); }
+  .pet-dots span.on { background: var(--accent); }
   @keyframes petHop {
     0%, 100% { transform: translateY(0); }
     30% { transform: translateY(-7px); }
@@ -284,7 +287,12 @@
   <div class="status" id="status"><span class="dot"></span><span id="statusText">接続中…</span></div>
 
   <section class="pet" id="petArea" title="タップしてみて">
-    <div id="petRow"></div>
+    <div class="pet-carousel">
+      <button id="petPrev" class="pet-arrow" aria-label="前のペット">‹</button>
+      <div id="petArt"></div>
+      <button id="petNextBtn" class="pet-arrow" aria-label="次のペット">›</button>
+    </div>
+    <div class="pet-dots" id="petDots"></div>
     <div class="pet-info">
       <div class="pet-name" id="petName">ふたりのペット</div>
       <div class="pet-next" id="petNext"></div>
@@ -704,53 +712,64 @@
     return (state.petPoints && state.petPoints[id]) || 0;
   }
   var petShownKey = "";
+  function switchPet(id) {
+    if (state.pet === id) return;
+    state.pet = id;
+    state.petAt = Date.now();
+    petShownKey = "";
+    render();
+    publishState();
+    toast(SPECIES[id].label + "を育てるよ");
+  }
+  function cyclePet(dir) {
+    var ids = Object.keys(SPECIES);
+    var i = ids.indexOf(currentSpecies());
+    switchPet(ids[(i + dir + ids.length) % ids.length]);
+  }
   function renderPet(sum) {
     ensurePetPoints(sum);
     var species = currentSpecies();
     var pts = speciesPoints(species);
     var idx = petStageIndex(pts);
     var next = PET_STAGE_DEFS[idx + 1];
-    document.getElementById("petName").textContent =
-      "ふたりのペット・" + petStageName(species, idx);
+    document.getElementById("petName").textContent = petStageName(species, idx);
     document.getElementById("petNext").textContent = next
-      ? SPECIES[species].label + " " + pts.toLocaleString() + "p／あと" + (next.at - pts) +
-        "pで「" + petStageName(species, idx + 1) + "」に育つよ"
-      : SPECIES[species].label + "は最終形態！次のペットを育てよう";
-    var key = species + "|" + Object.keys(SPECIES).map(function (id) {
-      return id + ":" + petStageIndex(speciesPoints(id)) + ":" + speciesPoints(id);
-    }).join("|");
-    if (key === petShownKey) return;
-    petShownKey = key;
-    var row = document.getElementById("petRow");
-    row.innerHTML = "";
-    Object.keys(SPECIES).forEach(function (id) {
-      var p = speciesPoints(id);
-      var st = petStageIndex(p);
-      var div = document.createElement("div");
-      div.className = "pet-one" + (id === species ? " selected" : "");
-      div.innerHTML = '<div class="art"></div><div class="cap"></div>';
-      div.querySelector(".art").innerHTML =
-        petSvg(id, st, id === species ? PET_STAGE_DEFS[st].size : 44);
-      div.querySelector(".cap").textContent =
-        SPECIES[id].label + " " + p.toLocaleString() + "p";
-      div.title = "タップで" + SPECIES[id].label + "を育てる";
-      div.addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        if (state.pet === id) {
-          burst(3, ev.clientX, ev.clientY, true);
-          playSound(10, false);
-          return;
-        }
-        state.pet = id;
-        state.petAt = Date.now();
-        petShownKey = "";
-        render();
-        publishState();
-        toast(SPECIES[id].label + "を育てるよ");
+      ? pts.toLocaleString() + "p／あと" + (next.at - pts).toLocaleString() + "pで進化"
+      : pts.toLocaleString() + "p／最終形態！";
+    var key = species + ":" + idx;
+    if (key !== petShownKey) {
+      petShownKey = key;
+      document.getElementById("petArt").innerHTML =
+        petSvg(species, idx, PET_STAGE_DEFS[idx].size);
+      var dots = document.getElementById("petDots");
+      dots.innerHTML = "";
+      Object.keys(SPECIES).forEach(function (id) {
+        var d = document.createElement("span");
+        if (id === species) d.className = "on";
+        dots.appendChild(d);
       });
-      row.appendChild(div);
-    });
+    }
   }
+  document.getElementById("petPrev").addEventListener("click", function (ev) {
+    ev.stopPropagation(); cyclePet(-1);
+  });
+  document.getElementById("petNextBtn").addEventListener("click", function (ev) {
+    ev.stopPropagation(); cyclePet(1);
+  });
+  var petSwipeX = null, petSwipeY = null;
+  var petAreaEl = document.getElementById("petArea");
+  petAreaEl.addEventListener("touchstart", function (ev) {
+    petSwipeX = ev.changedTouches[0].clientX;
+    petSwipeY = ev.changedTouches[0].clientY;
+  }, { passive: true });
+  petAreaEl.addEventListener("touchend", function (ev) {
+    if (petSwipeX === null) return;
+    var dx = ev.changedTouches[0].clientX - petSwipeX;
+    var dy = ev.changedTouches[0].clientY - petSwipeY;
+    petSwipeX = petSwipeY = null;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    cyclePet(dx < 0 ? 1 : -1);
+  }, { passive: true });
   document.getElementById("petArea").addEventListener("click", function (ev) {
     if (ev.target.id === "zukanBtn") return;
     burst(3, ev.clientX, ev.clientY, true);
