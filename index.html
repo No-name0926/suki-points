@@ -27,6 +27,9 @@
   .total .label { font-size: 13px; color: #a35d74; }
   .total .points { font-size: 52px; font-weight: 800; line-height: 1.1; color: #e5457b; }
   .total .level { font-size: 14px; font-weight: 700; }
+  .total .next { font-size: 12px; color: #a35d74; margin-top: 6px; }
+  .bar { height: 10px; background: #ffe0ea; border-radius: 999px; margin-top: 8px; overflow: hidden; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, #f472a0, #e5457b); border-radius: 999px; transition: width .4s; }
   .players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
   .player {
     background: rgba(255,255,255,.75); border: 3px solid transparent; border-radius: 20px;
@@ -93,9 +96,11 @@
     <div class="label">ふたりの合計</div>
     <div class="points"><span id="totalPoints">0</span>p</div>
     <div class="level" id="level">これから</div>
+    <div class="bar"><div id="levelBar" style="width:0%"></div></div>
+    <div class="next" id="nextLevel"></div>
   </section>
 
-  <div class="who">いま押すのはどっち？（タップで切替）</div>
+  <div class="who" id="whoText">いま押すのはどっち？（タップで切替）</div>
   <section class="players" id="players"></section>
 
   <section class="buttons">
@@ -108,6 +113,8 @@
     <button id="shareBtn">ふたり用リンクをコピー</button>
     <button id="renameBtn">名前を変える</button>
     <button id="undoBtn">ひとつ戻す</button>
+    <button id="backupBtn">バックアップをコピー</button>
+    <button id="restoreBtn">バックアップから戻す</button>
     <button id="resetBtn">リセット</button>
   </div>
 
@@ -149,7 +156,10 @@
     if (saved && Array.isArray(saved.presses)) state = saved;
   } catch (e) { /* ignore */ }
 
-  var me = Number(localStorage.getItem(storageKey + ":me") || 0) === 1 ? 1 : 0;
+  // First visit on a phone: nobody is selected yet, so the partner's presses
+  // are not silently counted for player 0. They must tap their own name first.
+  var meStored = localStorage.getItem(storageKey + ":me");
+  var me = meStored === null ? -1 : (Number(meStored) === 1 ? 1 : 0);
   var seenEventIds = {};
 
   function totals() {
@@ -161,14 +171,25 @@
     return { points: t, counts: counts, sum: t[0] + t[1] };
   }
 
+  var LEVELS = [
+    [0, "これから"], [1, "はじまった"], [30, "きゅんきゅん"], [100, "いい感じ"],
+    [200, "らぶらぶ"], [500, "好きがあふれてる"], [1000, "伝説のふたり"],
+    [5000, "神話のふたり"], [10000, "宇宙一らぶらぶ"], [20000, "銀河を超えた"],
+    [50000, "永遠のふたり"], [100000, "愛そのもの"]
+  ];
   function levelFor(sum) {
-    if (sum >= 1000) return "伝説のふたり";
-    if (sum >= 500) return "好きがあふれてる";
-    if (sum >= 200) return "らぶらぶ";
-    if (sum >= 100) return "いい感じ";
-    if (sum >= 30) return "きゅんきゅん";
-    if (sum > 0) return "はじまった";
-    return "これから";
+    var name = LEVELS[0][1];
+    LEVELS.forEach(function (lv) { if (sum >= lv[0]) name = lv[1]; });
+    return name;
+  }
+  function nextLevel(sum) {
+    for (var i = 0; i < LEVELS.length; i++) {
+      if (sum < LEVELS[i][0]) {
+        var prev = i > 0 ? LEVELS[i - 1][0] : 0;
+        return { name: LEVELS[i][1], at: LEVELS[i][0], pct: Math.round((sum - prev) / (LEVELS[i][0] - prev) * 100) };
+      }
+    }
+    return null;
   }
 
   function saveLocal() {
@@ -181,6 +202,14 @@
     var t = totals();
     document.getElementById("totalPoints").textContent = t.sum;
     document.getElementById("level").textContent = levelFor(t.sum);
+    var nx = nextLevel(t.sum);
+    document.getElementById("levelBar").style.width = (nx ? nx.pct : 100) + "%";
+    document.getElementById("nextLevel").textContent = nx
+      ? "次の「" + nx.name + "」まであと" + (nx.at - t.sum) + "p"
+      : "最高レベル到達！";
+    document.getElementById("whoText").textContent = me === -1
+      ? "最初に、自分の名前をタップしてね"
+      : "いま押すのはどっち？（タップで切替）";
     playersEl.innerHTML = "";
     state.names.forEach(function (name, i) {
       var c = t.counts[i];
@@ -193,8 +222,14 @@
       div.querySelector(".lead").textContent = lead;
       div.querySelector(".name").textContent = name;
       div.querySelector(".p").textContent = t.points[i] + "p";
+      var startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+      var today = 0;
+      state.presses.forEach(function (p) {
+        if (p.player === i && p.ts >= startOfDay.getTime()) today += p.points;
+      });
       div.querySelector(".counts").textContent =
-        "好き×" + (c["好き"] || 0) + "　大好き×" + (c["大好き"] || 0) + "　愛してる×" + (c["愛してる"] || 0);
+        "好き×" + (c["好き"] || 0) + "　大好き×" + (c["大好き"] || 0) + "　愛してる×" + (c["愛してる"] || 0) +
+        "　今日+" + today + "p";
       div.addEventListener("click", function () {
         me = i;
         localStorage.setItem(storageKey + ":me", String(me));
@@ -334,16 +369,28 @@
   // ---- actions ----
   document.querySelectorAll("button.love").forEach(function (btn) {
     btn.addEventListener("click", function (ev) {
+      if (me === -1) {
+        toast("先に自分の名前をタップしてね");
+        document.getElementById("players").scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
       var label = btn.dataset.label;
       var points = Number(btn.dataset.points);
       var press = {
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
         player: me, label: label, points: points, ts: Date.now()
       };
+      var before = totals().sum;
       state.presses.push(press);
       seenEventIds[press.id] = true;
       render();
       burst(points, ev.clientX || window.innerWidth / 2, ev.clientY || window.innerHeight / 2);
+      if (navigator.vibrate) navigator.vibrate(points >= 10 ? [30, 40, 60] : 20);
+      var after = before + points;
+      if (Math.floor(after / 1000) > Math.floor(before / 1000)) {
+        toast(Math.floor(after / 1000) * 1000 + "p突破！");
+        burst(10, window.innerWidth / 2, window.innerHeight * 0.4);
+      }
       publishState();
       if (client && client.connected) {
         client.publish(topicEvent, JSON.stringify(press), { qos: 1 });
@@ -377,13 +424,31 @@
   });
 
   document.getElementById("undoBtn").addEventListener("click", function () {
-    // remove my most recent press; a tombstone press cancels it on both phones
+    if (me === -1) { toast("先に自分の名前をタップしてね"); return; }
+    // remove my most recent press that has not already been undone;
+    // a tombstone press cancels it on both phones
+    var cancelled = {};
+    state.presses.forEach(function (p) {
+      if (p.points < 0 && p.targetId) cancelled[p.targetId] = true;
+    });
+    // legacy tombstones without targetId cancel the latest matching press before them
+    state.presses.forEach(function (p, idx) {
+      if (p.points < 0 && !p.targetId) {
+        for (var j = idx - 1; j >= 0; j--) {
+          var q = state.presses[j];
+          if (q.player === p.player && q.label === p.label && q.points > 0 && !cancelled[q.id]) {
+            cancelled[q.id] = true;
+            break;
+          }
+        }
+      }
+    });
     for (var i = state.presses.length - 1; i >= 0; i--) {
       var p = state.presses[i];
-      if (p.player === me && p.points > 0) {
+      if (p.player === me && p.points > 0 && !cancelled[p.id]) {
         state.presses.push({
           id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-          player: me, label: p.label, points: -p.points, ts: Date.now()
+          player: me, label: p.label, points: -p.points, ts: Date.now(), targetId: p.id
         });
         render();
         publishState();
@@ -392,6 +457,34 @@
       }
     }
     toast("戻せる分がないよ");
+  });
+
+  document.getElementById("backupBtn").addEventListener("click", function () {
+    var text = JSON.stringify(state);
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast("バックアップをコピーしたよ。メモに貼って保存してね");
+      });
+    } else {
+      prompt("これをコピーして保存してね", text);
+    }
+  });
+
+  document.getElementById("restoreBtn").addEventListener("click", function () {
+    var text = prompt("バックアップの文字列を貼ってね");
+    if (!text) return;
+    try {
+      var data = JSON.parse(text);
+      if (!data || !Array.isArray(data.presses) || !Array.isArray(data.names)) throw new Error("bad");
+      if (!confirm("いまのポイントをバックアップの内容に戻す？")) return;
+      state = data;
+      state.epoch = (state.epoch || 0) + 1;
+      render();
+      publishState();
+      toast("バックアップから戻したよ");
+    } catch (e) {
+      toast("その文字列は読み取れなかったよ");
+    }
   });
 
   document.getElementById("resetBtn").addEventListener("click", function () {
