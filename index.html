@@ -1374,8 +1374,8 @@
       : "最高レベル到達！";
     renderPet(t.sum);
     document.getElementById("whoText").textContent = me === -1
-      ? "最初に、自分の名前をタップしてね"
-      : "いま押すのはどっち？（タップで切替）";
+      ? "最初に、自分の名前をタップしてね" : "";
+    document.getElementById("whoText").style.display = me === -1 ? "" : "none";
     playersEl.innerHTML = "";
     state.names.forEach(function (name, i) {
       var c = t.counts[i];
