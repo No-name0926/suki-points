@@ -275,7 +275,7 @@
   .faint-close {
     display: block; margin: 10px auto 0; border: none; background: none;
     color: var(--muted); opacity: .6; font-family: inherit;
-    font-size: 12px; font-weight: 700; cursor: pointer; padding: 6px 14px;
+    font-size: 15px; font-weight: 700; cursor: pointer; padding: 10px 20px;
   }
   .settings.modal.zukan-modal {
     margin-top: 6vh;
@@ -1275,13 +1275,39 @@
     clearTimeout(publishTimer);
     publishTimer = setTimeout(publishState, 3000);
   }
+  var LABEL_LIST = ["好き", "大好き", "愛してる"];
+  var PET_LIST = ["rabbit", "cat", "dog", "panda"];
+  function encodeState() {
+    return JSON.stringify({
+      v: 2, epoch: state.epoch, names: state.names, namesAt: state.namesAt,
+      pet: state.pet, petAt: state.petAt, petPoints: state.petPoints,
+      presses: state.presses.map(function (p) {
+        return [p.id, p.player, LABEL_LIST.indexOf(p.label), p.points, p.ts,
+          PET_LIST.indexOf(p.pet || "rabbit"), p.targetId || "", p.agg ? 1 : 0, p.n || 1];
+      })
+    });
+  }
+  function decodeState(data) {
+    if (!data || !Array.isArray(data.presses)) return data;
+    if (data.v !== 2) return data;
+    data.presses = data.presses.map(function (row) {
+      if (!Array.isArray(row)) return row;
+      return {
+        id: row[0], player: row[1], label: LABEL_LIST[row[2]] || LABEL_LIST[0],
+        points: row[3], ts: row[4], pet: PET_LIST[row[5]] || "rabbit",
+        targetId: row[6] || undefined, agg: row[7] ? true : undefined, n: row[8] || 1
+      };
+    });
+    return data;
+  }
   function publishState() {
     if (client && client.connected) {
-      client.publish(topicState, JSON.stringify(state), { retain: true, qos: 1 });
+      client.publish(topicState, encodeState(), { retain: true, qos: 1 });
     }
   }
 
   function mergeState(incoming) {
+    incoming = decodeState(incoming);
     if (!incoming || !Array.isArray(incoming.presses)) return;
     if (incoming.epoch > state.epoch) {
       state = incoming;
@@ -1337,7 +1363,9 @@
       statusText.textContent = "リアルタイム接続中";
       client.subscribe([topicState, topicEvent, topicPresence + "/+"], { qos: 1 });
       publishPresence();
-      publishState();
+      // wait for the retained state to arrive and merge before publishing,
+      // otherwise a browser with stale local data overwrites the shared state
+      setTimeout(publishState, 2500);
     });
     client.on("reconnect", function () {
       statusEl.classList.remove("online");
