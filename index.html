@@ -1738,6 +1738,16 @@
   // ---- chat ----
   var chatMessages = [];
   var chatSeen = {};
+  try {
+    var savedChat = JSON.parse(localStorage.getItem("suki-points:chat:" + room) || "[]");
+    if (Array.isArray(savedChat)) {
+      chatMessages = savedChat;
+      chatMessages.forEach(function (m) { chatSeen[m.id] = true; });
+    }
+  } catch (e) { /* ignore */ }
+  function saveChatLocal() {
+    try { localStorage.setItem("suki-points:chat:" + room, JSON.stringify(chatMessages.slice(-100))); } catch (e) { /* ignore */ }
+  }
   var chatClearedAt = 0;
   var typingTimer = null;
   var replyTarget = null;
@@ -1963,12 +1973,16 @@
         }
       });
       chatMessages.sort(function (a, b) { return a.ts - b.ts; });
+      saveChatLocal();
       renderChat();
+      // 相手の古い保存で自分のメッセージが消えないよう、合体したものを送り返す
+      if (chatMessages.length > data.messages.length) publishChatLog();
       return;
     }
     if (data.id && data.ts > chatClearedAt && !chatSeen[data.id]) {
       chatSeen[data.id] = true;
       chatMessages.push(data);
+      saveChatLocal();
       if (data.player !== me) {
         document.getElementById("chatTyping").hidden = true;
         if (client && client.connected && me !== -1) {
@@ -2016,6 +2030,7 @@
     }
     chatSeen[msg.id] = true;
     chatMessages.push(msg);
+    saveChatLocal();
     renderChat();
     input.value = "";
     if (client && client.connected) {
@@ -2060,6 +2075,7 @@
       if (chatVisible) chatJumpBtn.hidden = true;
     }, { threshold: 0.25 }).observe(document.querySelector(".chat"));
   }
+  renderChat();
   var origHandleChat = handleChat;
   handleChat = function (data) {
     if (data && data.typing && data.player !== me) showChatJump("入力中…");
