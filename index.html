@@ -224,6 +224,10 @@
     font-family: inherit; cursor: pointer; white-space: nowrap;
   }
   .settings.modal .reset { margin-top: 16px; }
+  .settings.modal.zukan-modal {
+    margin-top: 6vh;
+    max-height: calc(100dvh - 6vh - 24px);
+  }
   .set-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
   .set-row span:first-child { width: 52px; }
   .set-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
@@ -289,7 +293,7 @@
   </section>
 
   <div class="modal-backdrop" id="zukanBackdrop" hidden>
-    <section class="settings modal">
+    <section class="settings modal zukan-modal">
       <div class="modal-head">
         <h2>ペット図鑑</h2>
         <button id="zukanClose" aria-label="閉じる">✕</button>
