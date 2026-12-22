@@ -1692,7 +1692,7 @@
     if (!confirm("本当にいいの？いまの合計は" + totals().sum + "pだよ。消したら戻せないよ")) return;
     state = { epoch: state.epoch + 1, names: ["プレイヤー1", "プレイヤー2"], namesAt: Date.now(), pet: "rabbit", petAt: Date.now(), petPoints: {}, presses: [] };
     me = -1;
-    localStorage.removeItem("suki-points:me");
+    localStorage.removeItem(storageKey + ":me");
     petShownKey = "";
     historyTotal = -1;
     render();
