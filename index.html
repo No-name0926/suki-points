@@ -617,7 +617,9 @@
     { at: 5000, suffix: "", size: 78 },
     { at: 10000, suffix: "リボン", size: 84 },
     { at: 20000, suffix: "おうかん", size: 90 },
-    { at: 50000, suffix: "てんし", size: 98 }
+    { at: 50000, suffix: "てんし", size: 98 },
+    { at: 75000, suffix: "ほし", size: 104 },
+    { at: 100000, suffix: "でんせつ", size: 112 }
   ];
   function petStageName(species, idx) {
     if (idx === 0) return "たまご";
@@ -639,12 +641,30 @@
     if (idx === 1) return sp.baby;
     if (idx === 4) return overlayRibbon(sp.adult);
     if (idx === 5) return ["....G.GG.G....", "....GGGGGG...."].concat(sp.adult);
-    if (idx === 6) {
-      var rows = ["....GGGGGG...."].concat(sp.adult);
-      return rows.map(function (row, i) {
-        if (i >= 3 && i <= 5) return "SS" + row + "SS";
+    if (idx === 6 || idx === 7 || idx === 8) {
+      var top = idx === 8
+        ? ["....G.GG.G....", "....GGGGGG....", "....GGGGGG...."]
+        : ["....GGGGGG...."];
+      var rows = top.concat(sp.adult);
+      var wing = idx === 8 ? "GG" : "SS";
+      rows = rows.map(function (row, i) {
+        if (i >= 3 && i <= 6) return wing + row + wing;
         return ".." + row + "..";
       });
+      if (idx >= 7) {
+        // star sparkles around
+        rows[0] = "G." + rows[0].slice(2, -2) + ".G";
+        rows[2] = ".G" + rows[2].slice(2, -2) + "G.";
+      }
+      if (idx === 8) {
+        // rainbow ribbon
+        var y = Math.min(7, rows.length - 1);
+        var row = rows[y].split("");
+        var cx = Math.floor(row.length / 2);
+        row[cx - 2] = "R"; row[cx - 1] = "O"; row[cx] = "G"; row[cx + 1] = "S"; row[cx + 2] = "R";
+        rows[y] = row.join("");
+      }
+      return rows;
     }
     return sp.adult;
   }
