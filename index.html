@@ -134,6 +134,34 @@
   .cal-day.selected { border-color: var(--ink); }
   .cal-day.blank { background: transparent; cursor: default; }
   .cal-detail { font-size: 13px; color: var(--muted); text-align: center; margin-top: 10px; min-height: 18px; }
+  .cal-legend { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+  .cal-legend-bar {
+    flex: 1; height: 10px; border-radius: 999px;
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--accent) 18%, transparent),
+      color-mix(in srgb, var(--accent) 35%, transparent) 25%,
+      color-mix(in srgb, var(--accent) 55%, transparent) 50%,
+      color-mix(in srgb, var(--accent) 78%, transparent) 75%,
+      var(--accent));
+  }
+  .cal-legend-labels {
+    display: flex; justify-content: space-between; font-size: 10px; color: var(--muted);
+    margin: 3px 34px 0;
+  }
+  .pet {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 6px 0 10px; cursor: pointer; user-select: none; -webkit-user-select: none;
+  }
+  #petArt { line-height: 0; animation: petHop 1.6s ease-in-out infinite; }
+  #petArt svg { image-rendering: pixelated; }
+  @keyframes petHop {
+    0%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-7px); }
+    55% { transform: translateY(0) scale(1.03, .96); }
+  }
+  .pet-info { text-align: center; }
+  .pet-name { font-weight: 800; font-size: 14px; }
+  .pet-next { font-size: 11px; color: var(--muted); }
   button.reset {
     display: block; width: 100%; margin-top: 22px; border: none; border-radius: 999px;
     padding: 14px; font-size: 15px; font-weight: 800; font-family: inherit; cursor: pointer;
@@ -199,6 +227,14 @@
   <div class="sub">ふたりで押して、好きをためよう</div>
   <div class="status" id="status"><span class="dot"></span><span id="statusText">接続中…</span></div>
 
+  <section class="pet" id="petArea" title="タップしてみて">
+    <div id="petArt"></div>
+    <div class="pet-info">
+      <div class="pet-name" id="petName">ふたりのペット</div>
+      <div class="pet-next" id="petNext"></div>
+    </div>
+  </section>
+
   <section class="total">
     <div class="label">ふたりの合計</div>
     <div class="points"><span id="totalPoints">0</span>p</div>
@@ -254,6 +290,14 @@
       <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
     </div>
     <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <span>少ない</span>
+      <div class="cal-legend-bar"></div>
+      <span>多い</span>
+    </div>
+    <div class="cal-legend-labels">
+      <span>1p</span><span>10p</span><span>100p</span><span>1,000p</span><span>10,000p+</span>
+    </div>
     <div class="cal-detail" id="calDetail">日付をタップすると、その日の内訳が出るよ</div>
   </section>
 
@@ -369,6 +413,132 @@
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) { /* ignore */ }
   }
 
+
+  // ---- pet (pixel rabbit, grows with total points) ----
+  var PET_COLORS = { W: "#ffffff", P: "#ffb7cd", B: "#3a2a33", R: "#e5457b", G: "#fbbf24", S: "#bae6fd", C: "#fff1f2" };
+  var PET_EGG = [
+    "....WWWW....",
+    "..WWWWWWWW..",
+    ".WWWPWWWWWW.",
+    ".WWWWWWPWWW.",
+    "WWWWWWWWWWWW",
+    "WWPWWWWWWPWW",
+    ".WWWWWWWWWW.",
+    "..WWWWWWWW.."
+  ];
+  var PET_BABY = [
+    ".WW......WW.",
+    "WPPW....WPPW",
+    ".WWWWWWWWWW.",
+    "WWWWWWWWWWWW",
+    "WWBBWWWWBBWW",
+    "WWWWWPPWWWWW",
+    "WPWWWWWWWWPW",
+    ".WWWWWWWWWW.",
+    "..WW....WW.."
+  ];
+  var PET_RABBIT = [
+    "..WW......WW..",
+    ".WPPW....WPPW.",
+    ".WPPW....WPPW.",
+    ".WPPW....WPPW.",
+    "..WWWWWWWWWW..",
+    ".WWWWWWWWWWWW.",
+    "WWWWWWWWWWWWWW",
+    "WWBBWWWWWWBBWW",
+    "WWWWWWPPWWWWWW",
+    "WPWWWWWWWWWWPW",
+    ".WWWWWWWWWWWW.",
+    "..WWWWWWWWWW..",
+    "...WW....WW..."
+  ];
+  var PET_RIBBON = [
+    "..WW......WW..",
+    ".WPPW....WPPW.",
+    ".WPPW....WPPW.",
+    ".WPPW.RRRWPPW.",
+    "..WWWWRRWWWW..",
+    ".WWWWWWWWWWWW.",
+    "WWWWWWWWWWWWWW",
+    "WWBBWWWWWWBBWW",
+    "WWWWWWPPWWWWWW",
+    "WPWWWWWWWWWWPW",
+    ".WWWWWWWWWWWW.",
+    "..WWWWWWWWWW..",
+    "...WW....WW..."
+  ];
+  var PET_CROWN = [
+    "....G.GG.G....",
+    "....GGGGGG....",
+    "..WW......WW..",
+    ".WPPW....WPPW.",
+    ".WPPW....WPPW.",
+    "..WWWWWWWWWW..",
+    ".WWWWWWWWWWWW.",
+    "WWWWWWWWWWWWWW",
+    "WWBBWWWWWWBBWW",
+    "WWWWWWPPWWWWWW",
+    "WPWWWWWWWWWWPW",
+    ".WWWWWWWWWWWW.",
+    "..WWWWWWWWWW..",
+    "...WW....WW..."
+  ];
+  var PET_ANGEL = [
+    "....GGGGGG....",
+    "..WW......WW..",
+    ".WPPW....WPPW.",
+    "SSWPPW..WPPWSS",
+    "SSSWWWWWWWWSSS",
+    ".SSWWWWWWWWSS.",
+    "..WWWWWWWWWW..",
+    "WWBBWWWWWWBBWW",
+    "WWWWWWPPWWWWWW",
+    "WPWWWWWWWWWWPW",
+    ".WWWWWWWWWWWW.",
+    "..WWWWWWWWWW..",
+    "...WW....WW..."
+  ];
+  var PET_STAGES = [
+    { at: 0, name: "たまご", map: PET_EGG, size: 72 },
+    { at: 100, name: "あかちゃんうさぎ", map: PET_BABY, size: 84 },
+    { at: 1000, name: "こどもウサギ", map: PET_RABBIT, size: 96 },
+    { at: 5000, name: "うさぎ", map: PET_RABBIT, size: 112 },
+    { at: 10000, name: "リボンうさぎ", map: PET_RIBBON, size: 120 },
+    { at: 20000, name: "おうかんうさぎ", map: PET_CROWN, size: 128 },
+    { at: 50000, name: "てんしうさぎ", map: PET_ANGEL, size: 140 }
+  ];
+  var petStageShown = -1;
+  function renderPet(sum) {
+    var idx = 0;
+    PET_STAGES.forEach(function (st, i) { if (sum >= st.at) idx = i; });
+    var stage = PET_STAGES[idx];
+    var next = PET_STAGES[idx + 1];
+    document.getElementById("petName").textContent = "ふたりのペット・" + stage.name;
+    document.getElementById("petNext").textContent = next
+      ? "あと" + (next.at - sum) + "pで「" + next.name + "」に育つよ"
+      : "最終形態！すごい！";
+    if (idx === petStageShown) return;
+    petStageShown = idx;
+    var rows = stage.map, h = rows.length, w = rows[0].length;
+    var rects = "";
+    rows.forEach(function (row, y) {
+      row.split("").forEach(function (ch, x) {
+        if (PET_COLORS[ch]) {
+          rects += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PET_COLORS[ch] + '"/>';
+        }
+      });
+    });
+    document.getElementById("petArt").innerHTML =
+      '<svg width="' + stage.size + '" height="' + Math.round(stage.size * h / w) +
+      '" viewBox="0 0 ' + w + " " + h + '" shape-rendering="crispEdges" ' +
+      'style="filter:drop-shadow(0 4px 8px rgba(90,40,70,.25))">' + rects + "</svg>";
+  }
+  document.getElementById("petArea").addEventListener("click", function (ev) {
+    burst(3, ev.clientX, ev.clientY);
+    playSound(10, false);
+    if (navigator.vibrate) navigator.vibrate(20);
+  });
+
   // ---- calendar ----
   var calCursor = new Date(); calCursor.setDate(1);
   var calSelected = null; // "YYYY-M-D"
@@ -458,6 +628,7 @@
     document.getElementById("nextLevel").textContent = nx
       ? "次の「" + nx.name + "」まであと" + (nx.at - t.sum) + "p"
       : "最高レベル到達！";
+    renderPet(t.sum);
     document.getElementById("whoText").textContent = me === -1
       ? "最初に、自分の名前をタップしてね"
       : "いま押すのはどっち？（タップで切替）";
@@ -615,7 +786,7 @@
   var publishTimer = null;
   function schedulePublish() {
     clearTimeout(publishTimer);
-    publishTimer = setTimeout(publishState, 400);
+    publishTimer = setTimeout(publishState, 3000);
   }
   function publishState() {
     if (client && client.connected) {
@@ -654,7 +825,9 @@
   function connect() {
     client = mqtt.connect(brokers[brokerIndex], {
       clientId: "suki-" + Math.random().toString(16).slice(2, 10),
-      reconnectPeriod: 3000,
+      reconnectPeriod: 2000,
+      keepalive: 30,
+      clean: true,
       connectTimeout: 8000
     });
     client.on("connect", function () {
@@ -690,14 +863,43 @@
         }
       } else if (topic === topicState) {
         mergeState(data);
-      } else if (topic === topicEvent && data && data.id && !seenEventIds[data.id]) {
-        seenEventIds[data.id] = true;
-        // partner pressed: celebrate in the middle of the screen
-        burst(data.points, window.innerWidth / 2, window.innerHeight * 0.42);
-        playSound(data.points, true);
-        toast(state.names[data.player] + "「" + data.label + "」+" + data.points + "p");
+      } else if (topic === topicEvent && data) {
+        var incoming = Array.isArray(data.batch) ? data.batch : (data.id ? [data] : []);
+        var added = [], addedPoints = 0;
+        incoming.forEach(function (p) {
+          if (p && p.id && !seenEventIds[p.id]) {
+            seenEventIds[p.id] = true;
+            state.presses.push(p);
+            added.push(p);
+            addedPoints += p.points;
+          }
+        });
+        if (added.length) {
+          render();
+          var last = added[added.length - 1];
+          burst(Math.min(10, addedPoints), window.innerWidth / 2, window.innerHeight * 0.42);
+          playSound(Math.min(10, addedPoints), true);
+          toast(state.names[last.player] + "「" + last.label + "」+" + addedPoints + "p");
+          schedulePublish();
+        }
       }
     });
+  }
+
+  // Batched realtime events: pressing fast must not flood the connection.
+  var eventQueue = [], eventTimer = null;
+  function queueEvent(press) {
+    eventQueue.push(press);
+    if (eventTimer) return;
+    eventTimer = setTimeout(flushEvents, 250);
+  }
+  function flushEvents() {
+    eventTimer = null;
+    if (!eventQueue.length) return;
+    if (!client || !client.connected) { eventTimer = setTimeout(flushEvents, 1000); return; }
+    var batch = eventQueue;
+    eventQueue = [];
+    client.publish(topicEvent, JSON.stringify({ batch: batch }), { qos: 1 });
   }
 
   // ---- actions ----
@@ -724,9 +926,7 @@
       burst(10, window.innerWidth / 2, window.innerHeight * 0.4);
     }
     schedulePublish();
-    if (client && client.connected) {
-      client.publish(topicEvent, JSON.stringify(press), { qos: 1 });
-    }
+    queueEvent(press);
     return true;
   }
 
@@ -734,15 +934,19 @@
     var label = btn.dataset.label;
     var points = Number(btn.dataset.points);
     if (points === 1) {
-      // 好きだけ長押し連打
-      var holdTimer = null, repeatTimer = null, longPressed = false, lastX = 0, lastY = 0;
+      // 好きだけ長押し連打（スマホのタッチでも効くように touch イベントで拾う）
+      btn.style.touchAction = "none";
+      var holdTimer = null, repeatTimer = null, longPressed = false, lastX = 0, lastY = 0, holding = false;
       function stopHold() {
         clearTimeout(holdTimer);
-        clearInterval(repeatTimer);
+        clearTimeout(repeatTimer);
         holdTimer = repeatTimer = null;
+        holding = false;
       }
-      btn.addEventListener("pointerdown", function (ev) {
-        lastX = ev.clientX; lastY = ev.clientY;
+      function startHold(x, y) {
+        if (holding) return;
+        holding = true;
+        lastX = x; lastY = y;
         longPressed = false;
         holdTimer = setTimeout(function () {
           longPressed = true;
@@ -750,20 +954,48 @@
           var interval = 160;
           (function repeat() {
             repeatTimer = setTimeout(function () {
+              if (!holding) return;
               doPress(label, points, lastX, lastY);
               interval = Math.max(70, interval - 12);
               repeat();
             }, interval);
           })();
-        }, 380);
+        }, 350);
+      }
+      btn.addEventListener("touchstart", function (ev) {
+        ev.preventDefault();
+        var t = ev.changedTouches[0];
+        startHold(t.clientX, t.clientY);
+      }, { passive: false });
+      btn.addEventListener("touchmove", function (ev) {
+        ev.preventDefault();
+        var t = ev.changedTouches[0];
+        lastX = t.clientX; lastY = t.clientY;
+      }, { passive: false });
+      btn.addEventListener("touchend", function (ev) {
+        ev.preventDefault();
+        var wasLong = longPressed;
+        stopHold();
+        if (!wasLong) {
+          var t = ev.changedTouches[0];
+          doPress(label, points, t.clientX, t.clientY);
+        }
+        longPressed = false;
+      }, { passive: false });
+      btn.addEventListener("touchcancel", stopHold);
+      btn.addEventListener("mousedown", function (ev) { startHold(ev.clientX, ev.clientY); });
+      btn.addEventListener("mouseup", function () {
+        var wasLong = longPressed;
+        stopHold();
+        if (wasLong) longPressed = false;
       });
-      btn.addEventListener("pointermove", function (ev) { lastX = ev.clientX; lastY = ev.clientY; });
-      ["pointerup", "pointerleave", "pointercancel"].forEach(function (type) {
-        btn.addEventListener(type, stopHold);
-      });
+      btn.addEventListener("mouseleave", stopHold);
       btn.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
       btn.addEventListener("click", function (ev) {
+        // touch は touchend で処理済み。マウスの通常クリックだけここで拾う
+        if (ev.detail === 0) return;
         if (longPressed) { longPressed = false; return; }
+        if ("ontouchstart" in window && ev.pointerType === "touch") return;
         doPress(label, points, ev.clientX, ev.clientY);
       });
     } else {
