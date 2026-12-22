@@ -51,10 +51,10 @@
   }
   h1::before { content: "♡ "; color: var(--accent2); }
   h1::after { content: " ♡"; color: var(--accent2); }
-  .theme-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
+  .theme-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; }
   .theme-row button {
     border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text);
-    border-radius: 999px; padding: 7px 2px; font-size: 12px; font-weight: 800;
+    border-radius: 999px; padding: 11px 2px; font-size: 14px; font-weight: 800;
     font-family: inherit; cursor: pointer; white-space: nowrap;
   }
   .theme-row button.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -195,13 +195,13 @@
     position: fixed; inset: 0; z-index: 100;
     background: rgba(30, 18, 28, .32);
     backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
-    display: flex; justify-content: center; align-items: center;
+    display: flex; justify-content: center; align-items: flex-start;
   }
   .modal-backdrop[hidden] { display: none; }
   .settings.modal {
-    width: min(480px, calc(100% - 24px)); margin: 12px;
+    width: min(480px, calc(100% - 24px)); margin: 15vh 12px 12px;
     background: var(--card); border-radius: 24px; padding: 18px;
-    max-height: calc(100dvh - 40px); overflow-y: auto;
+    max-height: calc(100dvh - 15vh - 24px); overflow-y: auto;
     animation: modalDown .28s ease-out;
     box-shadow: 0 18px 44px rgba(60, 25, 45, .28);
   }
