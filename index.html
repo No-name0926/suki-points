@@ -165,6 +165,25 @@
     background: var(--card); outline: none;
   }
   .chat-row input:focus { border-color: var(--accent); }
+  .chat-row button.emoji-btn {
+    background: var(--card); border: 2px solid var(--border-soft);
+    padding: 6px 12px; font-size: 20px;
+  }
+  .emoji-picker {
+    display: flex; justify-content: space-between; gap: 4px; margin-top: 10px;
+    background: var(--card); border: 2px solid var(--border-soft);
+    border-radius: 18px; padding: 8px;
+  }
+  .emoji-picker[hidden] { display: none; }
+  .emoji-picker button {
+    border: none; background: none; font-size: 30px; cursor: pointer;
+    padding: 4px; border-radius: 12px; line-height: 1.2;
+  }
+  .emoji-picker button:active { background: var(--bar-bg); }
+  .chat-msg.emoji-msg {
+    background: none; border: none; padding: 2px 6px;
+    font-size: 44px; line-height: 1.25;
+  }
   .chat-row button {
     border: none; border-radius: 999px; padding: 10px 18px; font-family: inherit;
     font-size: 14px; font-weight: 800; background: var(--accent); color: #fff; cursor: pointer;
@@ -587,8 +606,12 @@
     <h2>チャット</h2>
     <div class="chat-log" id="chatLog"></div>
     <div class="chat-typing" id="chatTyping" hidden></div>
+    <div class="emoji-picker" id="emojiPicker" hidden>
+      <button>😊</button><button>🥰</button><button>😂</button><button>😭</button><button>💕</button><button>✨</button><button>👍</button>
+    </div>
     <div class="chat-row">
       <input id="chatInput" type="text" placeholder="メッセージ" autocomplete="off" maxlength="200">
+      <button id="emojiBtn" class="emoji-btn" aria-label="絵文字">😊</button>
       <button id="chatSend">送信</button>
     </div>
   </section>
@@ -1642,6 +1665,7 @@
   // ---- chat ----
   var chatMessages = [];
   var chatSeen = {};
+  var chatClearedAt = 0;
   var typingTimer = null;
   function renderChat() {
     var log = document.getElementById("chatLog");
@@ -1658,7 +1682,8 @@
         log.appendChild(sep);
       }
       var div = document.createElement("div");
-      div.className = "chat-msg " + (m.player === me ? "mine" : "theirs");
+      var isEmoji = ["😊","🥰","😂","😭","💕","✨","👍"].indexOf(m.text) !== -1;
+      div.className = "chat-msg " + (m.player === me ? "mine" : "theirs") + (isEmoji ? " emoji-msg" : "");
       var who = document.createElement("span");
       who.className = "who";
       who.textContent = state.names[m.player] || "";
@@ -1699,14 +1724,34 @@
       return;
     }
     if (Array.isArray(data.messages)) {
+      if (data.clearedAt && data.clearedAt > chatClearedAt) {
+        chatClearedAt = data.clearedAt;
+        chatMessages = chatMessages.filter(function (m) { return m.ts > chatClearedAt; });
+        document.getElementById("chatTyping").hidden = true;
+      }
+      if (data.restoredAt && data.restoredAt > chatClearedAt) {
+        chatClearedAt = 0;
+        chatMessages = [];
+        chatSeen = {};
+      }
       data.messages.forEach(function (m) {
-        if (m && m.id && !chatSeen[m.id]) { chatSeen[m.id] = true; chatMessages.push(m); }
+        if (!m || !m.id || m.ts <= chatClearedAt) return;
+        if (!chatSeen[m.id]) { chatSeen[m.id] = true; chatMessages.push(m); }
+        else if (Array.isArray(m.readBy)) {
+          var existing = chatMessages.find(function (x) { return x.id === m.id; });
+          if (existing) {
+            existing.readBy = existing.readBy || [];
+            m.readBy.forEach(function (p) {
+              if (existing.readBy.indexOf(p) === -1) existing.readBy.push(p);
+            });
+          }
+        }
       });
       chatMessages.sort(function (a, b) { return a.ts - b.ts; });
       renderChat();
       return;
     }
-    if (data.id && !chatSeen[data.id]) {
+    if (data.id && data.ts > chatClearedAt && !chatSeen[data.id]) {
       chatSeen[data.id] = true;
       chatMessages.push(data);
       if (data.player !== me) {
@@ -1718,18 +1763,28 @@
       renderChat();
     }
   }
-  function publishChatLog() {
+  function publishChatLog(extra) {
     if (client && client.connected) {
-      client.publish(topicChat, JSON.stringify({ messages: chatMessages.slice(-100) }), { retain: true, qos: 0 });
+      var payload = { messages: chatMessages.slice(-100) };
+      if (chatClearedAt) payload.clearedAt = chatClearedAt;
+      if (extra) Object.assign(payload, extra);
+      client.publish(topicChat, JSON.stringify(payload), { retain: true, qos: 0 });
     }
   }
   var lastTypingAt = 0;
   document.getElementById("chatInput").addEventListener("input", function () {
-    var now = Date.now();
-    if (client && client.connected && me !== -1 && now - lastTypingAt >= 80) {
-      lastTypingAt = now;
-      client.publish(topicChat, JSON.stringify({ player: me, typing: this.value }), { qos: 0 });
+    var input = this;
+    function sendTyping() {
+      lastTypingAt = Date.now();
+      if (client && client.connected && me !== -1) {
+        client.publish(topicChat, JSON.stringify({ player: me, typing: input.value }), { qos: 0 });
+      }
     }
+    var wait = 80 - (Date.now() - lastTypingAt);
+    if (wait <= 0) { sendTyping(); return; }
+    // Trailing send so the last characters typed still reach the partner.
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(sendTyping, wait);
   });
   function sendChat() {
     var input = document.getElementById("chatInput");
@@ -1751,6 +1806,20 @@
     }
   }
   document.getElementById("chatSend").addEventListener("click", sendChat);
+  document.getElementById("emojiBtn").addEventListener("click", function () {
+    var picker = document.getElementById("emojiPicker");
+    picker.hidden = !picker.hidden;
+  });
+  document.querySelectorAll("#emojiPicker button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.getElementById("emojiPicker").hidden = true;
+      var input = document.getElementById("chatInput");
+      var keep = input.value;
+      input.value = btn.textContent;
+      sendChat();
+      input.value = keep;
+    });
+  });
   document.getElementById("chatInput").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") sendChat();
   });
@@ -2112,11 +2181,12 @@
         petPoints: data.petPoints || state.petPoints, presses: presses
       };
       if (Array.isArray(data.chat)) {
+        chatClearedAt = 0;
         chatMessages = data.chat;
         chatSeen = {};
         chatMessages.forEach(function (m) { chatSeen[m.id] = true; });
         renderChat();
-        publishChatLog();
+        publishChatLog({ restoredAt: Date.now() });
       }
       petShownKey = "";
       historyTotal = -1;
@@ -2141,9 +2211,16 @@
   });
 
   document.getElementById("resetBtn").addEventListener("click", function () {
-    if (!confirm("ポイント・名前・履歴・ペット、全部消して最初からにする？ふたりとも消えるよ")) return;
+    if (!confirm("ポイント・名前・履歴・ペット・チャット、全部消して最初からにする？ふたりとも消えるよ")) return;
     if (!confirm("本当にいいの？いまの合計は" + totals().sum + "pだよ。消したら戻せないよ")) return;
     state = { epoch: state.epoch + 1, names: ["プレイヤー1", "プレイヤー2"], namesAt: Date.now(), pet: "rabbit", petAt: Date.now(), petPoints: {}, presses: [] };
+    chatClearedAt = Date.now();
+    chatMessages = [];
+    chatSeen = {};
+    renderChat();
+    document.getElementById("chatTyping").hidden = true;
+    document.getElementById("chatJump").hidden = true;
+    publishChatLog();
     me = -1;
     localStorage.removeItem(storageKey + ":me");
     petShownKey = "";
