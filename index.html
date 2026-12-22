@@ -111,6 +111,10 @@
   .history { background: var(--card-soft); border-radius: 20px; padding: 14px 16px; margin-top: 14px; }
   .history h2 { font-size: 14px; margin: 0 0 8px; }
   .history ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  #historyBody {
+    max-height: 360px; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  }
   .history li { padding: 5px 0; border-bottom: 1px dashed var(--border-soft); display: flex; justify-content: space-between; }
   .history li:last-child { border-bottom: none; }
   .history .empty { color: var(--muted); font-size: 13px; }
@@ -269,6 +273,11 @@
   @keyframes ringGrow {
     0% { transform: scale(.08); opacity: .8; }
     100% { transform: scale(1); opacity: 0; }
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(0) scale(.8); opacity: 0; }
+    20% { opacity: 1; transform: translateY(-8px) scale(1.1); }
+    100% { transform: translateY(-52px) scale(1); opacity: 0; }
   }
   .pop {
     position: fixed; pointer-events: none; z-index: 51; font-weight: 800; color: var(--accent);
@@ -908,6 +917,46 @@
 
   // ---- rendering ----
   var playersEl = document.getElementById("players");
+  var historyShown = 0;
+  var historyTotal = -1;
+  function historyItems() {
+    return state.presses.filter(function (p) { return p.points > 0 && !p.agg; }).reverse();
+  }
+  function appendHistoryChunk() {
+    var list = document.getElementById("historyList");
+    var all = historyItems();
+    var chunk = all.slice(historyShown, historyShown + 60);
+    chunk.forEach(function (p) {
+      var li = document.createElement("li");
+      var d = new Date(p.ts);
+      var time = (d.getMonth() + 1) + "/" + d.getDate() + " " +
+        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      var left = document.createElement("span");
+      left.textContent = state.names[p.player] + "「" + p.label + "」";
+      var right = document.createElement("span");
+      right.textContent = "+" + p.points + "p　" + time;
+      li.appendChild(left); li.appendChild(right);
+      list.appendChild(li);
+    });
+    historyShown += chunk.length;
+  }
+  function renderHistory() {
+    var body = document.getElementById("historyBody");
+    if (body.hidden) return;
+    var total = state.presses.length;
+    if (total === historyTotal) return;
+    historyTotal = total;
+    document.getElementById("historyList").innerHTML = "";
+    historyShown = 0;
+    var has = state.presses.some(function (p) { return p.points > 0 && !p.agg; });
+    document.getElementById("historyEmpty").style.display = has ? "none" : "block";
+    appendHistoryChunk();
+  }
+  document.getElementById("historyBody").addEventListener("scroll", function () {
+    var el = this;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 120) appendHistoryChunk();
+  });
+
   function render() {
     var t = totals();
     document.getElementById("totalPoints").textContent = t.sum;
@@ -950,22 +999,7 @@
       playersEl.appendChild(div);
     });
     updatePresenceDots();
-    var list = document.getElementById("historyList");
-    var recent = state.presses.filter(function (p) { return p.points > 0 && !p.agg; }).slice(-12).reverse();
-    list.innerHTML = "";
-    document.getElementById("historyEmpty").style.display = recent.length ? "none" : "block";
-    recent.forEach(function (p) {
-      var li = document.createElement("li");
-      var d = new Date(p.ts);
-      var time = (d.getMonth() + 1) + "/" + d.getDate() + " " +
-        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-      var left = document.createElement("span");
-      left.textContent = state.names[p.player] + "「" + p.label + "」";
-      var right = document.createElement("span");
-      right.textContent = "+" + p.points + "p　" + time;
-      li.appendChild(left); li.appendChild(right);
-      list.appendChild(li);
-    });
+    renderHistory();
     updateTodayCell();
     saveLocal();
   }
@@ -1433,6 +1467,7 @@
   document.getElementById("historyToggle").addEventListener("click", function () {
     var body = document.getElementById("historyBody");
     body.hidden = !body.hidden;
+    if (!body.hidden) { historyTotal = -1; renderHistory(); }
     document.getElementById("historyArrow").textContent = body.hidden ? "▸" : "▾";
     this.setAttribute("aria-expanded", String(!body.hidden));
   });
