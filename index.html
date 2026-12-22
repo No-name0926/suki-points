@@ -2287,7 +2287,8 @@
       pet: state.pet,
       petPoints: state.petPoints,
       presses: state.presses,
-      chat: chatMessages
+      chat: chatMessages,
+      theme: localStorage.getItem("suki-points:theme") || "pink"
     };
     var text = JSON.stringify(data, null, 2);
     var d = new Date();
@@ -2333,6 +2334,7 @@
         namesAt: Date.now(), pet: data.pet || state.pet, petAt: Date.now(),
         petPoints: data.petPoints || state.petPoints, presses: presses
       };
+      if (data.theme && typeof applyTheme === "function") applyTheme(data.theme);
       if (Array.isArray(data.chat)) {
         chatClearedAt = 0;
         chatMessages = data.chat;
