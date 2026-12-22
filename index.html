@@ -154,6 +154,8 @@
   .chat-msg { max-width: 80%; padding: 8px 12px; border-radius: 16px; font-size: 14px; font-weight: 700; word-break: break-word; }
   .chat-msg.mine { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
   .chat-msg.theirs { align-self: flex-start; background: var(--card); border: 2px solid var(--border-soft); border-bottom-left-radius: 4px; }
+  .chat-date { text-align: center; font-size: 11px; color: var(--muted); font-weight: 800; margin: 6px 0 2px; }
+  .chat-meta { display: block; font-size: 10px; opacity: .8; margin-top: 2px; text-align: right; }
   .chat-msg .who { display: block; font-size: 11px; opacity: .9; color: inherit; margin-bottom: 2px; }
   .chat-typing { margin-top: 6px; font-size: 13px; color: var(--muted); font-weight: 700; word-break: break-word; }
   .chat-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -1634,7 +1636,17 @@
   function renderChat() {
     var log = document.getElementById("chatLog");
     log.innerHTML = "";
+    var lastDay = "";
     chatMessages.slice(-60).forEach(function (m) {
+      var d = new Date(m.ts);
+      var day = d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
+      if (day !== lastDay) {
+        lastDay = day;
+        var sep = document.createElement("div");
+        sep.className = "chat-date";
+        sep.textContent = day;
+        log.appendChild(sep);
+      }
       var div = document.createElement("div");
       div.className = "chat-msg " + (m.player === me ? "mine" : "theirs");
       var who = document.createElement("span");
@@ -1642,11 +1654,29 @@
       who.textContent = state.names[m.player] || "";
       div.appendChild(who);
       div.appendChild(document.createTextNode(m.text));
+      var meta = document.createElement("span");
+      meta.className = "chat-meta";
+      var time = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      var read = m.player === me && m.readBy && m.readBy.indexOf(1 - me) !== -1;
+      meta.textContent = (read ? "既読 " : "") + time;
+      div.appendChild(meta);
       log.appendChild(div);
     });
     log.scrollTop = log.scrollHeight;
   }
   function handleChat(data) {
+    if (data.read) {
+      var target = chatMessages.find(function (m) { return m.id === data.read; });
+      if (target) {
+        target.readBy = target.readBy || [];
+        if (target.readBy.indexOf(data.player) === -1) {
+          target.readBy.push(data.player);
+          renderChat();
+          publishChatLog();
+        }
+      }
+      return;
+    }
     if (data.typing !== undefined) {
       if (data.player === me) return;
       var el = document.getElementById("chatTyping");
@@ -1669,7 +1699,12 @@
     if (data.id && !chatSeen[data.id]) {
       chatSeen[data.id] = true;
       chatMessages.push(data);
-      if (data.player !== me) document.getElementById("chatTyping").hidden = true;
+      if (data.player !== me) {
+        document.getElementById("chatTyping").hidden = true;
+        if (client && client.connected && me !== -1) {
+          client.publish(topicChat, JSON.stringify({ read: data.id, player: me }), { qos: 0 });
+        }
+      }
       renderChat();
     }
   }
@@ -1995,7 +2030,8 @@
       names: state.names,
       pet: state.pet,
       petPoints: state.petPoints,
-      presses: state.presses
+      presses: state.presses,
+      chat: chatMessages
     };
     var text = JSON.stringify(data, null, 2);
     var d = new Date();
@@ -2041,6 +2077,13 @@
         namesAt: Date.now(), pet: data.pet || state.pet, petAt: Date.now(),
         petPoints: data.petPoints || state.petPoints, presses: presses
       };
+      if (Array.isArray(data.chat)) {
+        chatMessages = data.chat;
+        chatSeen = {};
+        chatMessages.forEach(function (m) { chatSeen[m.id] = true; });
+        renderChat();
+        publishChatLog();
+      }
       petShownKey = "";
       historyTotal = -1;
       render();
