@@ -165,6 +165,23 @@
     background: var(--card); outline: none;
   }
   .chat-row input:focus { border-color: var(--accent); }
+  .reply-bar {
+    display: flex; align-items: center; gap: 8px; margin-top: 10px;
+    background: var(--card); border: 2px solid var(--border-soft);
+    border-left: 5px solid var(--accent); border-radius: 12px; padding: 8px 12px;
+    font-size: 13px; font-weight: 700; color: var(--muted);
+  }
+  .reply-bar[hidden] { display: none; }
+  .reply-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reply-bar button { border: none; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+  .chat-quote {
+    display: block; font-size: 12px; opacity: .85; margin-bottom: 4px;
+    border-left: 3px solid currentColor; padding-left: 7px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;
+  }
+  .msg-menu { margin-top: 38vh; }
+  .msg-menu .set-buttons button { width: 100%; }
+  .chat-msg { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .chat-row button.emoji-btn {
     background: var(--card); border: 2px solid var(--border-soft);
     padding: 6px 12px; font-size: 20px;
@@ -606,6 +623,10 @@
     <h2>チャット</h2>
     <div class="chat-log" id="chatLog"></div>
     <div class="chat-typing" id="chatTyping" hidden></div>
+    <div class="reply-bar" id="replyBar" hidden>
+      <span id="replyText"></span>
+      <button id="replyCancel" aria-label="返信をやめる">✕</button>
+    </div>
     <div class="emoji-picker" id="emojiPicker" hidden>
       <button>😊</button><button>🥰</button><button>😂</button><button>😭</button><button>💕</button><button>✨</button><button>👍</button>
     </div>
@@ -617,6 +638,15 @@
   </section>
 
   <button id="chatJump" class="chat-jump" hidden></button>
+  <div class="modal-backdrop" id="msgMenuBackdrop" hidden>
+    <section class="settings modal msg-menu" role="dialog" aria-modal="true">
+      <div class="set-buttons" style="flex-direction:column">
+        <button id="msgCopy">コピー</button>
+        <button id="msgReply">返信</button>
+        <button id="msgDelete" class="danger-btn">削除</button>
+      </div>
+    </section>
+  </div>
 
   <section class="history">
     <button class="history-toggle" id="historyToggle" aria-expanded="false">
@@ -1667,6 +1697,82 @@
   var chatSeen = {};
   var chatClearedAt = 0;
   var typingTimer = null;
+  var replyTarget = null;
+  var menuTarget = null;
+  function setReply(m) {
+    replyTarget = m;
+    var bar = document.getElementById("replyBar");
+    if (m) {
+      document.getElementById("replyText").textContent =
+        (state.names[m.player] || "") + "：" + m.text;
+      bar.hidden = false;
+      document.getElementById("chatInput").focus();
+    } else {
+      bar.hidden = true;
+    }
+  }
+  document.getElementById("replyCancel").addEventListener("click", function () { setReply(null); });
+  function attachMsgGestures(div, m) {
+    var startX = 0, startY = 0, dx = 0, longTimer = null, moved = false;
+    div.addEventListener("touchstart", function (ev) {
+      var t = ev.changedTouches[0];
+      startX = t.clientX; startY = t.clientY; dx = 0; moved = false;
+      longTimer = setTimeout(function () {
+        if (!moved) {
+          menuTarget = m;
+          document.getElementById("msgDelete").style.display = m.player === me ? "" : "none";
+          document.getElementById("msgMenuBackdrop").hidden = false;
+          if (navigator.vibrate) navigator.vibrate(20);
+        }
+      }, 450);
+    }, { passive: true });
+    div.addEventListener("touchmove", function (ev) {
+      var t = ev.changedTouches[0];
+      dx = t.clientX - startX;
+      if (Math.abs(dx) > 8 || Math.abs(t.clientY - startY) > 8) {
+        moved = true;
+        clearTimeout(longTimer);
+      }
+      if (dx < 0) div.style.transform = "translateX(" + Math.max(dx, -80) + "px)";
+    }, { passive: true });
+    function endTouch() {
+      clearTimeout(longTimer);
+      div.style.transform = "";
+      if (dx < -55) setReply(m);
+      dx = 0;
+    }
+    div.addEventListener("touchend", endTouch);
+    div.addEventListener("touchcancel", endTouch);
+    div.addEventListener("contextmenu", function (ev) {
+      ev.preventDefault();
+      menuTarget = m;
+      document.getElementById("msgDelete").style.display = m.player === me ? "" : "none";
+      document.getElementById("msgMenuBackdrop").hidden = false;
+    });
+  }
+  document.getElementById("msgMenuBackdrop").addEventListener("click", function (ev) {
+    if (ev.target === this) this.hidden = true;
+  });
+  document.getElementById("msgCopy").addEventListener("click", function () {
+    document.getElementById("msgMenuBackdrop").hidden = true;
+    if (menuTarget && navigator.clipboard) {
+      navigator.clipboard.writeText(menuTarget.text).then(function () { toast("コピーしたよ"); });
+    }
+  });
+  document.getElementById("msgReply").addEventListener("click", function () {
+    document.getElementById("msgMenuBackdrop").hidden = true;
+    if (menuTarget) setReply(menuTarget);
+  });
+  document.getElementById("msgDelete").addEventListener("click", function () {
+    document.getElementById("msgMenuBackdrop").hidden = true;
+    if (!menuTarget || menuTarget.player !== me) return;
+    chatMessages = chatMessages.filter(function (m) { return m.id !== menuTarget.id; });
+    renderChat();
+    if (client && client.connected) {
+      client.publish(topicChat, JSON.stringify({ del: menuTarget.id, player: me }), { qos: 0 });
+      publishChatLog();
+    }
+  });
   function renderChat() {
     var log = document.getElementById("chatLog");
     log.innerHTML = "";
@@ -1688,7 +1794,14 @@
       who.className = "who";
       who.textContent = state.names[m.player] || "";
       div.appendChild(who);
+      if (m.replyTo) {
+        var quote = document.createElement("span");
+        quote.className = "chat-quote";
+        quote.textContent = (state.names[m.replyTo.player] || "") + "：" + m.replyTo.text;
+        div.appendChild(quote);
+      }
       div.appendChild(document.createTextNode(m.text));
+      attachMsgGestures(div, m);
       var meta = document.createElement("span");
       meta.className = "chat-meta";
       var time = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -1700,6 +1813,11 @@
     log.scrollTop = log.scrollHeight;
   }
   function handleChat(data) {
+    if (data.del) {
+      chatMessages = chatMessages.filter(function (m) { return m.id !== data.del; });
+      renderChat();
+      return;
+    }
     if (data.read) {
       var target = chatMessages.find(function (m) { return m.id === data.read; });
       if (target) {
@@ -1795,6 +1913,10 @@
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       player: me, text: text, ts: Date.now()
     };
+    if (replyTarget) {
+      msg.replyTo = { id: replyTarget.id, player: replyTarget.player, text: replyTarget.text };
+      setReply(null);
+    }
     chatSeen[msg.id] = true;
     chatMessages.push(msg);
     renderChat();
