@@ -905,7 +905,7 @@
   var guideStep = -1;
   var GUIDE_STEPS = [
     { text: "まず、自分の名前のカードをタップしてね", target: function () { return document.querySelector("#players .player"); } },
-    { text: "つぎに「好き」ボタンを押してみて（長押しで連打もできるよ）", target: function () { return document.querySelector('.press-btn[data-points="1"]'); } },
+    { text: "つぎに「好き」ボタンを押してみて（長押しで連打もできるよ）", target: function () { return document.querySelector('.love[data-points="1"]'); } },
     { text: "ペットは › やスワイプで切り替えられるよ。押してみて", target: function () { return document.getElementById("petNextBtn"); } },
     { text: "さいごに「設定」を開いてみて。テーマやアプリ化はここだよ", target: function () { return document.getElementById("settingsBtn"); } }
   ];
@@ -1031,7 +1031,19 @@
   var historyShown = 0;
   var historyTotal = -1;
   function historyItems() {
-    return state.presses.filter(function (p) { return p.points > 0 && !p.agg; }).reverse();
+    var raw = state.presses.filter(function (p) { return p.points > 0 && !p.agg; }).reverse();
+    var grouped = [];
+    raw.forEach(function (p) {
+      var minute = Math.floor(p.ts / 60000);
+      var last = grouped[grouped.length - 1];
+      if (last && last.player === p.player && last.label === p.label && last.minute === minute) {
+        last.count += 1;
+        last.points += p.points;
+      } else {
+        grouped.push({ player: p.player, label: p.label, points: p.points, ts: p.ts, minute: minute, count: 1 });
+      }
+    });
+    return grouped;
   }
   function appendHistoryChunk() {
     var list = document.getElementById("historyList");
@@ -1043,7 +1055,7 @@
       var time = (d.getMonth() + 1) + "/" + d.getDate() + " " +
         String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
       var left = document.createElement("span");
-      left.textContent = state.names[p.player] + "「" + p.label + "」";
+      left.textContent = state.names[p.player] + "「" + p.label + "」" + (p.count > 1 ? " ×" + p.count : "");
       var right = document.createElement("span");
       right.textContent = "+" + p.points + "p　" + time;
       li.appendChild(left); li.appendChild(right);
