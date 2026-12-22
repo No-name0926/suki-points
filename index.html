@@ -172,6 +172,39 @@
     background: var(--card-soft); border-radius: 20px; padding: 14px 18px;
     margin-bottom: 16px; font-size: 14px; font-weight: 700;
   }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(30, 18, 28, .32);
+    backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+    display: flex; justify-content: center; align-items: flex-start;
+  }
+  .modal-backdrop[hidden] { display: none; }
+  .settings.modal {
+    width: min(480px, calc(100% - 24px)); margin: 14px 12px 0;
+    background: var(--card); border-radius: 24px; padding: 18px;
+    max-height: calc(100dvh - 40px); overflow-y: auto;
+    animation: modalDown .28s ease-out;
+    box-shadow: 0 18px 44px rgba(60, 25, 45, .28);
+  }
+  @keyframes modalDown {
+    from { transform: translateY(-28px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .modal-head h2 { font-size: 17px; margin: 0; }
+  .modal-head button {
+    border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text);
+    border-radius: 999px; width: 34px; height: 34px; font-size: 14px; font-weight: 800;
+    font-family: inherit; cursor: pointer;
+  }
+  .set-divider { border-top: 1px dashed var(--border-soft); margin: 12px 0; }
+  .set-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .set-buttons button {
+    border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text);
+    border-radius: 999px; padding: 10px 6px; font-size: 13px; font-weight: 700;
+    font-family: inherit; cursor: pointer; white-space: nowrap;
+  }
+  .settings.modal .reset { margin-top: 16px; }
   .set-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
   .set-row span:first-child { width: 52px; }
   .set-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
@@ -253,32 +286,44 @@
   </section>
 
   <div class="row">
-    <button id="shareBtn">ふたり用リンクをコピー</button>
-    <button id="renameBtn">名前を変える</button>
     <button id="undoBtn">ひとつ戻す</button>
     <button id="settingsBtn">設定</button>
   </div>
 
-  <section class="settings" id="settingsPanel" hidden>
-    <label class="set-row">
-      <span>効果音</span>
-      <input type="checkbox" id="soundToggle">
-    </label>
-    <label class="set-row">
-      <span>音量</span>
-      <input type="range" id="volumeRange" min="0" max="100" step="1">
-      <span id="volumeValue"></span>
-    </label>
-    <div class="set-row">
-      <span>テーマ</span>
-      <div class="theme-row" id="themeRow">
-        <button data-theme="pink">ピンク</button>
-        <button data-theme="mint">ミント</button>
-        <button data-theme="night">夜空</button>
-        <button data-theme="mint-dark">ミント夜</button>
+  <div class="modal-backdrop" id="settingsBackdrop" hidden>
+    <section class="settings modal" id="settingsPanel">
+      <div class="modal-head">
+        <h2>設定</h2>
+        <button id="settingsClose" aria-label="閉じる">✕</button>
       </div>
-    </div>
-  </section>
+      <label class="set-row">
+        <span>効果音</span>
+        <input type="checkbox" id="soundToggle">
+      </label>
+      <label class="set-row">
+        <span>音量</span>
+        <input type="range" id="volumeRange" min="0" max="100" step="1">
+        <span id="volumeValue"></span>
+      </label>
+      <div class="set-row">
+        <span>テーマ</span>
+        <div class="theme-row" id="themeRow">
+          <button data-theme="pink">ピンク</button>
+          <button data-theme="mint">ミント</button>
+          <button data-theme="night">夜空</button>
+          <button data-theme="mint-dark">ミント夜</button>
+        </div>
+      </div>
+      <div class="set-divider"></div>
+      <div class="set-buttons">
+        <button id="shareBtn">ふたり用リンクをコピー</button>
+        <button id="renameBtn">名前を変える</button>
+        <button id="backupBtn">バックアップをコピー</button>
+        <button id="restoreBtn">バックアップから戻す</button>
+      </div>
+      <button id="resetBtn" class="reset">リセット</button>
+    </section>
+  </div>
 
   <section class="calendar">
     <div class="cal-head">
@@ -311,12 +356,6 @@
     </div>
   </section>
 
-  <div class="row" style="margin-top:18px">
-    <button id="backupBtn">バックアップをコピー</button>
-    <button id="restoreBtn">バックアップから戻す</button>
-  </div>
-
-  <button id="resetBtn" class="reset">リセット</button>
 </main>
 <div class="toast" id="toast"></div>
 
@@ -1067,7 +1106,7 @@
     toast("戻せる分がないよ");
   });
 
-  var settingsPanel = document.getElementById("settingsPanel");
+  var settingsBackdrop = document.getElementById("settingsBackdrop");
   var soundToggle = document.getElementById("soundToggle");
   var volumeRange = document.getElementById("volumeRange");
   var volumeValue = document.getElementById("volumeValue");
@@ -1075,7 +1114,13 @@
   volumeRange.value = volume;
   volumeValue.textContent = volume;
   document.getElementById("settingsBtn").addEventListener("click", function () {
-    settingsPanel.hidden = !settingsPanel.hidden;
+    settingsBackdrop.hidden = false;
+  });
+  document.getElementById("settingsClose").addEventListener("click", function () {
+    settingsBackdrop.hidden = true;
+  });
+  settingsBackdrop.addEventListener("click", function (ev) {
+    if (ev.target === settingsBackdrop) settingsBackdrop.hidden = true;
   });
   soundToggle.addEventListener("change", function () {
     soundOn = soundToggle.checked;
@@ -1107,6 +1152,22 @@
     document.getElementById("historyArrow").textContent = body.hidden ? "▸" : "▾";
     this.setAttribute("aria-expanded", String(!body.hidden));
   });
+
+  var calSwipeX = null, calSwipeY = null;
+  var calendarEl = document.querySelector(".calendar");
+  calendarEl.addEventListener("touchstart", function (ev) {
+    calSwipeX = ev.changedTouches[0].clientX;
+    calSwipeY = ev.changedTouches[0].clientY;
+  }, { passive: true });
+  calendarEl.addEventListener("touchend", function (ev) {
+    if (calSwipeX === null) return;
+    var dx = ev.changedTouches[0].clientX - calSwipeX;
+    var dy = ev.changedTouches[0].clientY - calSwipeY;
+    calSwipeX = calSwipeY = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    calCursor.setMonth(calCursor.getMonth() + (dx < 0 ? 1 : -1));
+    renderCalendar();
+  }, { passive: true });
 
   document.getElementById("calPrev").addEventListener("click", function () {
     calCursor.setMonth(calCursor.getMonth() - 1);
