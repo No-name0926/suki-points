@@ -242,6 +242,7 @@
       }
   .guide-bar[hidden] { display: none; }
   .guide-text { flex: 1; font-size: 14px; font-weight: 800; line-height: 1.5; }
+  .guide-bar #guideSkip { margin-left: 14px; padding: 8px 4px 8px 14px; border-left: 1px solid rgba(255,255,255,.35); }
   .guide-bar button {
     border: none; background: none; color: inherit; opacity: .75;
     font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
@@ -464,7 +465,6 @@
 </main>
 <div class="guide-bar" id="guideBar" hidden>
   <div class="guide-text" id="guideText"></div>
-  <button id="guideNext" hidden>次へ</button>
   <button id="guideSkip">スキップ</button>
 </div>
 <div class="toast" id="toast"></div>
@@ -936,33 +936,26 @@
       return;
     }
     bar.hidden = false;
-    document.getElementById("guideNext").hidden = !GUIDE_STEPS[guideStep].info;
     document.getElementById("guideText").textContent =
-      (guideStep + 1) + "/" + GUIDE_STEPS.length + "　" + GUIDE_STEPS[guideStep].text;
+      (guideStep + 1) + "/" + GUIDE_STEPS.length + "　" + GUIDE_STEPS[guideStep].text +
+      (GUIDE_STEPS[guideStep].info ? "（タップで次へ）" : "");
     var target = GUIDE_STEPS[guideStep].target();
     if (target) {
       target.classList.add("guide-target");
       target.scrollIntoView({ behavior: "auto", block: "center" });
-      setTimeout(function () {
-        if (guideStep < 0) return;
-        var rect = target.getBoundingClientRect();
-        var barH = bar.offsetHeight || 64;
-        bar.style.bottom = "auto";
-        if (rect.bottom + barH + 24 < window.innerHeight) {
-          bar.style.top = (rect.bottom + 14) + "px";
-        } else {
-          bar.style.top = Math.max(12, rect.top - barH - 14) + "px";
-        }
-      }, 60);
     }
   }
   function advanceGuide(step) {
     if (guideStep === step) { guideStep++; showGuideStep(); }
   }
   function startGuide() { guideStep = 0; showGuideStep(); }
-  document.getElementById("guideNext").addEventListener("click", function () {
-    if (guideStep >= 0 && GUIDE_STEPS[guideStep].info) { guideStep++; showGuideStep(); }
-  });
+  document.addEventListener("click", function (ev) {
+    if (guideStep >= 0 && GUIDE_STEPS[guideStep] && GUIDE_STEPS[guideStep].info &&
+        ev.target.id !== "guideSkip") {
+      guideStep++;
+      showGuideStep();
+    }
+  }, true);
   document.getElementById("guideSkip").addEventListener("click", function () {
     guideStep = GUIDE_STEPS.length;
     showGuideStep();
