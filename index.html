@@ -90,7 +90,7 @@
     border: none; border-radius: 999px; padding: 18px; font-size: 20px; font-weight: 800;
     font-family: inherit; cursor: pointer; color: #fff; position: relative;
     box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent); transition: transform .08s;
-    touch-action: manipulation; user-select: none;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   button.love:active { transform: scale(.95); }
   button.love small { display: block; font-size: 12px; font-weight: 700; opacity: .9; }
@@ -205,7 +205,7 @@
   <section class="players" id="players"></section>
 
   <section class="buttons">
-    <button class="love b1" data-label="好き" data-points="1">好き<small>+1p</small></button>
+    <button class="love b1" data-label="好き" data-points="1">好き<small>+1p・長押しで連打</small></button>
     <button class="love b3" data-label="大好き" data-points="3">大好き<small>+3p</small></button>
     <button class="love b10" data-label="愛してる" data-points="10">愛してる<small>+10p</small></button>
   </section>
@@ -685,36 +685,76 @@
   }
 
   // ---- actions ----
+  function doPress(label, points, x, y) {
+    if (me === -1) {
+      toast("先に自分の名前をタップしてね");
+      document.getElementById("players").scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
+    var press = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      player: me, label: label, points: points, ts: Date.now()
+    };
+    var before = totals().sum;
+    state.presses.push(press);
+    seenEventIds[press.id] = true;
+    render();
+    burst(points, x || window.innerWidth / 2, y || window.innerHeight / 2);
+    playSound(points, false);
+    if (navigator.vibrate) navigator.vibrate(points >= 10 ? [30, 40, 60] : 15);
+    var after = before + points;
+    if (Math.floor(after / 1000) > Math.floor(before / 1000)) {
+      toast(Math.floor(after / 1000) * 1000 + "p突破！");
+      burst(10, window.innerWidth / 2, window.innerHeight * 0.4);
+    }
+    schedulePublish();
+    if (client && client.connected) {
+      client.publish(topicEvent, JSON.stringify(press), { qos: 1 });
+    }
+    return true;
+  }
+
   document.querySelectorAll("button.love").forEach(function (btn) {
-    btn.addEventListener("click", function (ev) {
-      if (me === -1) {
-        toast("先に自分の名前をタップしてね");
-        document.getElementById("players").scrollIntoView({ behavior: "smooth", block: "center" });
-        return;
+    var label = btn.dataset.label;
+    var points = Number(btn.dataset.points);
+    if (points === 1) {
+      // 好きだけ長押し連打
+      var holdTimer = null, repeatTimer = null, longPressed = false, lastX = 0, lastY = 0;
+      function stopHold() {
+        clearTimeout(holdTimer);
+        clearInterval(repeatTimer);
+        holdTimer = repeatTimer = null;
       }
-      var label = btn.dataset.label;
-      var points = Number(btn.dataset.points);
-      var press = {
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-        player: me, label: label, points: points, ts: Date.now()
-      };
-      var before = totals().sum;
-      state.presses.push(press);
-      seenEventIds[press.id] = true;
-      render();
-      burst(points, ev.clientX || window.innerWidth / 2, ev.clientY || window.innerHeight / 2);
-      playSound(points, false);
-      if (navigator.vibrate) navigator.vibrate(points >= 10 ? [30, 40, 60] : 20);
-      var after = before + points;
-      if (Math.floor(after / 1000) > Math.floor(before / 1000)) {
-        toast(Math.floor(after / 1000) * 1000 + "p突破！");
-        burst(10, window.innerWidth / 2, window.innerHeight * 0.4);
-      }
-      schedulePublish();
-      if (client && client.connected) {
-        client.publish(topicEvent, JSON.stringify(press), { qos: 1 });
-      }
-    });
+      btn.addEventListener("pointerdown", function (ev) {
+        lastX = ev.clientX; lastY = ev.clientY;
+        longPressed = false;
+        holdTimer = setTimeout(function () {
+          longPressed = true;
+          doPress(label, points, lastX, lastY);
+          var interval = 160;
+          (function repeat() {
+            repeatTimer = setTimeout(function () {
+              doPress(label, points, lastX, lastY);
+              interval = Math.max(70, interval - 12);
+              repeat();
+            }, interval);
+          })();
+        }, 380);
+      });
+      btn.addEventListener("pointermove", function (ev) { lastX = ev.clientX; lastY = ev.clientY; });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(function (type) {
+        btn.addEventListener(type, stopHold);
+      });
+      btn.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+      btn.addEventListener("click", function (ev) {
+        if (longPressed) { longPressed = false; return; }
+        doPress(label, points, ev.clientX, ev.clientY);
+      });
+    } else {
+      btn.addEventListener("click", function (ev) {
+        doPress(label, points, ev.clientX, ev.clientY);
+      });
+    }
   });
 
   document.getElementById("shareBtn").addEventListener("click", function () {
