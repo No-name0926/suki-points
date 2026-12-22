@@ -190,11 +190,11 @@
     position: fixed; inset: 0; z-index: 100;
     background: rgba(30, 18, 28, .32);
     backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
-    display: flex; justify-content: center; align-items: flex-start;
+    display: flex; justify-content: center; align-items: center;
   }
   .modal-backdrop[hidden] { display: none; }
   .settings.modal {
-    width: min(480px, calc(100% - 24px)); margin: 14px 12px 0;
+    width: min(480px, calc(100% - 24px)); margin: 12px;
     background: var(--card); border-radius: 24px; padding: 18px;
     max-height: calc(100dvh - 40px); overflow-y: auto;
     animation: modalDown .28s ease-out;
@@ -346,10 +346,10 @@
       </div>
       <div class="set-divider"></div>
       <div class="set-buttons">
-        <button id="shareBtn">ふたり用リンクをコピー</button>
-        <button id="renameBtn">名前を変える</button>
-        <button id="backupBtn">バックアップをコピー</button>
-        <button id="restoreBtn">バックアップから戻す</button>
+        <button id="shareBtn">リンクをコピー</button>
+        <button id="renameBtn">名前変更</button>
+        <button id="backupBtn">バックアップ</button>
+        <button id="restoreBtn">復元</button>
       </div>
       <button id="resetBtn" class="reset">リセット</button>
     </section>
@@ -1364,7 +1364,7 @@
     function fallback() { prompt("これをコピーして保存してね（" + text.length + "文字）", text); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        toast("バックアップをコピーしたよ（" + text.length + "文字）");
+        toast("バックアップしたよ（" + text.length + "文字）");
       }).catch(fallback);
     } else {
       fallback();
