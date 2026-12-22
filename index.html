@@ -1392,6 +1392,11 @@
         }
       } else if (topic === topicState) {
         mergeState(data);
+      } else if (topic === topicEvent && data && data.ping) {
+        if (data.ping.player !== me) {
+          burst(Math.min(10, data.ping.points), window.innerWidth / 2, window.innerHeight * 0.42);
+          playSound(Math.min(10, data.ping.points), true);
+        }
       } else if (topic === topicEvent && data) {
         var incoming = Array.isArray(data.batch) ? data.batch : (data.id ? [data] : []);
         var added = [], addedPoints = 0;
@@ -1408,10 +1413,6 @@
         });
         if (added.length) {
           render();
-          var last = added[added.length - 1];
-          burst(Math.min(10, addedPoints), window.innerWidth / 2, window.innerHeight * 0.42);
-          playSound(Math.min(10, addedPoints), true);
-          toast(state.names[last.player] + "「" + last.label + "」+" + addedPoints + "p");
           schedulePublish();
         }
       }
@@ -1420,7 +1421,15 @@
 
   // Batched realtime events: pressing fast must not flood the connection.
   var eventQueue = [], eventTimer = null;
+  var lastPingAt = 0;
   function queueEvent(press) {
+    var now = Date.now();
+    if (client && client.connected && now - lastPingAt >= 180) {
+      lastPingAt = now;
+      client.publish(topicEvent, JSON.stringify({
+        ping: { player: press.player, label: press.label, points: press.points }
+      }), { qos: 0 });
+    }
     eventQueue.push(press);
     if (eventTimer) return;
     eventTimer = setTimeout(flushEvents, 800);
