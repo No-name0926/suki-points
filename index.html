@@ -232,7 +232,7 @@
   }
   .guide-bar {
     position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 90;
+    bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 96;
     width: min(440px, calc(100% - 24px));
     background: var(--text); color: var(--bg);
     border-radius: 16px; padding: 12px 14px;
@@ -248,8 +248,11 @@
     padding: 6px; white-space: nowrap;
   }
   .guide-target {
+    position: relative;
+    z-index: 95;
     outline: 3px solid var(--accent) !important;
     outline-offset: 3px;
+    box-shadow: 0 0 0 9999px rgba(10, 6, 12, .68) !important;
     animation: guidePulse 1s ease-in-out infinite;
   }
   @keyframes guidePulse {
@@ -931,6 +934,17 @@
     if (target) {
       target.classList.add("guide-target");
       target.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(function () {
+        if (guideStep < 0) return;
+        var rect = target.getBoundingClientRect();
+        var barH = bar.offsetHeight || 64;
+        bar.style.bottom = "auto";
+        if (rect.bottom + barH + 24 < window.innerHeight) {
+          bar.style.top = (rect.bottom + 14) + "px";
+        } else {
+          bar.style.top = Math.max(12, rect.top - barH - 14) + "px";
+        }
+      }, 380);
     }
   }
   function advanceGuide(step) {
