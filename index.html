@@ -978,6 +978,11 @@
       bar.hidden = true;
       guideStep = -1;
       localStorage.setItem("suki-points:guideSeen", "1");
+      ["settingsBackdrop", "inviteBackdrop", "zukanBackdrop"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.hidden = true;
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     bar.hidden = false;
