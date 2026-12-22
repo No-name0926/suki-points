@@ -1,7 +1,7 @@
 {
-  "background_color": "#ffe4ec",
+  "background_color": "#fff5f8",
   "description": "ふたりで好きボタンを押して、好きポイントをためるアプリ。好き1p・大好き3p・愛してる10p。",
-  "display": "standalone",
+  "display": "fullscreen",
   "icons": [
     {
       "src": "icon.svg",
@@ -22,5 +22,5 @@
   "scope": "./",
   "short_name": "好きポイント",
   "start_url": "./",
-  "theme_color": "#e5457b"
+  "theme_color": "#fff5f8"
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>好きポイント</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#e5457b">
+<meta name="theme-color" content="#fff5f8">
 <link rel="icon" type="image/png" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
@@ -426,6 +426,7 @@
         <input type="file" id="restoreFile" accept=".json,.txt,application/json,text/plain" hidden>
         <button id="installBtn">インストール</button>
         <button id="guideBtn">ガイド</button>
+        <button id="joinBtn">部屋に参加</button>
       </div>
       <button id="resetBtn" class="reset">リセット</button>
       <button id="settingsClose" class="faint-close">閉じる</button>
@@ -904,6 +905,16 @@
   window.addEventListener("beforeinstallprompt", function (ev) {
     ev.preventDefault();
     deferredInstall = ev;
+  });
+  document.getElementById("joinBtn").addEventListener("click", function () {
+    var input = prompt("参加する部屋のコードを入れてね（リンクの #room= の後ろの文字）");
+    if (!input) return;
+    var match = input.match(/room=([A-Za-z0-9_-]+)/);
+    var code = match ? match[1] : input.trim();
+    if (!/^[A-Za-z0-9_-]{3,64}$/.test(code)) { toast("そのコードは使えないよ"); return; }
+    if (code === room) { toast("いまその部屋だよ"); return; }
+    location.hash = "room=" + code;
+    location.reload();
   });
   document.getElementById("installBtn").addEventListener("click", function () {
     if (deferredInstall) {
