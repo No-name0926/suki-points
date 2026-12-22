@@ -1262,7 +1262,7 @@
   var volume = Number(localStorage.getItem("suki-points:volume") || 70);
   var audioCtx = null;
   var activeVoices = 0;
-  var MAX_VOICES = 6;
+  var MAX_VOICES = 14;
   var lastSoundAt = 0;
   function playTone(freq, startAt, dur, gainValue) {
     if (activeVoices >= MAX_VOICES) return;
@@ -1282,7 +1282,7 @@
   function playSound(points, soft) {
     if (!soundOn || volume <= 0) return;
     var nowMs = Date.now();
-    if (nowMs - lastSoundAt < 45) return; // 連打時は間引く
+    if (nowMs - lastSoundAt < 30) return; // 連打時は間引く
     lastSoundAt = nowMs;
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
