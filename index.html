@@ -209,7 +209,7 @@
     var t = [0, 0], counts = [{}, {}];
     state.presses.forEach(function (p) {
       t[p.player] += p.points;
-      counts[p.player][p.label] = (counts[p.player][p.label] || 0) + (p.points > 0 ? 1 : -1);
+      counts[p.player][p.label] = (counts[p.player][p.label] || 0) + (p.points > 0 ? 1 : -1) * (p.n || 1);
     });
     return { points: t, counts: counts, sum: t[0] + t[1] };
   }
@@ -341,7 +341,7 @@
       playersEl.appendChild(div);
     });
     var list = document.getElementById("historyList");
-    var recent = state.presses.filter(function (p) { return p.points > 0; }).slice(-12).reverse();
+    var recent = state.presses.filter(function (p) { return p.points > 0 && !p.agg; }).slice(-12).reverse();
     list.innerHTML = "";
     document.getElementById("historyEmpty").style.display = recent.length ? "none" : "block";
     recent.forEach(function (p) {
@@ -572,14 +572,33 @@
     renderCalendar();
   });
 
+  // Compact backup: aggregate by day/player/label, no per-press history.
+  // Format: {"v":2,"names":[...],"a":[[yyyymmdd,player,labelIndex,points,count],...]}
+  var LABELS = ["好き", "大好き", "愛してる"];
+  function makeBackup() {
+    var map = {};
+    state.presses.forEach(function (p) {
+      var d = new Date(p.ts);
+      var ymd = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+      var li = LABELS.indexOf(p.label);
+      var key = ymd + "|" + p.player + "|" + li;
+      if (!map[key]) map[key] = [ymd, p.player, li, 0, 0];
+      map[key][3] += p.points;
+      map[key][4] += (p.points > 0 ? 1 : -1) * (p.n || 1);
+    });
+    var a = Object.values(map).filter(function (row) { return row[3] !== 0 || row[4] !== 0; });
+    return JSON.stringify({ v: 2, names: state.names, a: a });
+  }
+
   document.getElementById("backupBtn").addEventListener("click", function () {
-    var text = JSON.stringify(state);
-    if (navigator.clipboard) {
+    var text = makeBackup();
+    function fallback() { prompt("これをコピーして保存してね（" + text.length + "文字）", text); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        toast("バックアップをコピーしたよ。メモに貼って保存してね");
-      });
+        toast("バックアップをコピーしたよ（" + text.length + "文字）");
+      }).catch(fallback);
     } else {
-      prompt("これをコピーして保存してね", text);
+      fallback();
     }
   });
 
@@ -588,10 +607,27 @@
     if (!text) return;
     try {
       var data = JSON.parse(text);
-      if (!data || !Array.isArray(data.presses) || !Array.isArray(data.names)) throw new Error("bad");
+      var presses;
+      if (data && data.v === 2 && Array.isArray(data.a) && Array.isArray(data.names)) {
+        presses = data.a.map(function (row, i) {
+          var y = Math.floor(row[0] / 10000), m = Math.floor(row[0] / 100) % 100, d = row[0] % 100;
+          return {
+            id: "agg" + i + "-" + Date.now().toString(36),
+            player: row[1], label: LABELS[row[2]] || LABELS[0],
+            points: row[3], n: Math.abs(row[4]) || 1, agg: true,
+            ts: new Date(y, m - 1, d, 12, 0, 0).getTime()
+          };
+        });
+      } else if (data && Array.isArray(data.presses) && Array.isArray(data.names)) {
+        presses = data.presses;
+      } else {
+        throw new Error("bad");
+      }
       if (!confirm("いまのポイントをバックアップの内容に戻す？")) return;
-      state = data;
-      state.epoch = (state.epoch || 0) + 1;
+      state = {
+        epoch: state.epoch + 1, names: data.names,
+        namesAt: Date.now(), presses: presses
+      };
       render();
       publishState();
       toast("バックアップから戻したよ");
