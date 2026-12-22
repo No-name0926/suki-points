@@ -145,6 +145,28 @@
     border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text); border-radius: 999px;
     padding: 9px 16px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer;
   }
+  .chat {
+    background: var(--card-soft); border: 2px solid var(--border-soft);
+    border-radius: 24px; padding: 16px; margin-bottom: 16px;
+  }
+  .chat h2 { font-size: 15px; margin: 0 0 10px; }
+  .chat-log { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .chat-msg { max-width: 80%; padding: 8px 12px; border-radius: 16px; font-size: 14px; font-weight: 700; word-break: break-word; }
+  .chat-msg.mine { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .chat-msg.theirs { align-self: flex-start; background: var(--card); border: 2px solid var(--border-soft); border-bottom-left-radius: 4px; }
+  .chat-msg .who { display: block; font-size: 10px; opacity: .75; margin-bottom: 2px; }
+  .chat-typing { margin-top: 6px; font-size: 13px; color: var(--muted); font-weight: 700; word-break: break-word; }
+  .chat-row { display: flex; gap: 8px; margin-top: 10px; }
+  .chat-row input {
+    flex: 1; min-width: 0; border: 2px solid var(--border-soft); border-radius: 999px;
+    padding: 10px 14px; font-size: 15px; font-family: inherit; color: var(--ink);
+    background: var(--card); outline: none;
+  }
+  .chat-row input:focus { border-color: var(--accent); }
+  .chat-row button {
+    border: none; border-radius: 999px; padding: 10px 18px; font-family: inherit;
+    font-size: 14px; font-weight: 800; background: var(--accent); color: #fff; cursor: pointer;
+  }
   .history { background: var(--card-soft); border-radius: 20px; padding: 14px 16px; margin-top: 14px; }
   .history h2 { font-size: 14px; margin: 0 0 8px; }
   .history ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
@@ -551,6 +573,16 @@
     <div class="cal-detail" id="calDetail">日付をタップすると、その日の内訳が出るよ</div>
   </section>
 
+  <section class="chat">
+    <h2>チャット</h2>
+    <div class="chat-log" id="chatLog"></div>
+    <div class="chat-typing" id="chatTyping" hidden></div>
+    <div class="chat-row">
+      <input id="chatInput" type="text" placeholder="メッセージ" autocomplete="off" maxlength="200">
+      <button id="chatSend">送信</button>
+    </div>
+  </section>
+
   <section class="history">
     <button class="history-toggle" id="historyToggle" aria-expanded="false">
       <span>最近のきゅん</span><span id="historyArrow">▸</span>
@@ -588,6 +620,7 @@
   var topicState = "suki-points/v1/" + room + "/state";
   var topicEvent = "suki-points/v1/" + room + "/event";
   var topicPresence = "suki-points/v1/" + room + "/presence";
+  var topicChat = "suki-points/v1/" + room + "/chat";
   var presenceAt = [0, 0]; // last heartbeat per player
   function isOnline(i) { return Date.now() - presenceAt[i] < 35000; }
   function publishPresence() {
@@ -1510,7 +1543,7 @@
       everConnected = true;
       statusEl.classList.add("online");
       statusText.textContent = "リアルタイム接続中";
-      client.subscribe([topicState, topicEvent, topicPresence + "/+"], { qos: 0 });
+      client.subscribe([topicState, topicEvent, topicChat, topicPresence + "/+"], { qos: 0 });
       publishPresence();
       // wait for the retained state to arrive and merge before publishing,
       // otherwise a browser with stale local data overwrites the shared state
@@ -1534,7 +1567,9 @@
     client.on("message", function (topic, payload) {
       var data;
       try { data = JSON.parse(payload.toString()); } catch (e) { return; }
-      if (topic.indexOf(topicPresence + "/") === 0) {
+      if (topic === topicChat && data) {
+        handleChat(data);
+      } else if (topic.indexOf(topicPresence + "/") === 0) {
         if (data && (data.player === 0 || data.player === 1)) {
           presenceAt[data.player] = Date.now();
           updatePresenceDots();
@@ -1591,6 +1626,91 @@
     eventQueue = [];
     client.publish(topicEvent, JSON.stringify({ batch: batch }), { qos: 0 });
   }
+
+  // ---- chat ----
+  var chatMessages = [];
+  var chatSeen = {};
+  var typingTimer = null;
+  function renderChat() {
+    var log = document.getElementById("chatLog");
+    log.innerHTML = "";
+    chatMessages.slice(-60).forEach(function (m) {
+      var div = document.createElement("div");
+      div.className = "chat-msg " + (m.player === me ? "mine" : "theirs");
+      var who = document.createElement("span");
+      who.className = "who";
+      who.textContent = state.names[m.player] || "";
+      div.appendChild(who);
+      div.appendChild(document.createTextNode(m.text));
+      log.appendChild(div);
+    });
+    log.scrollTop = log.scrollHeight;
+  }
+  function handleChat(data) {
+    if (data.typing !== undefined) {
+      if (data.player === me) return;
+      var el = document.getElementById("chatTyping");
+      if (data.typing) {
+        el.hidden = false;
+        el.textContent = (state.names[data.player] || "") + "：" + data.typing;
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(function () { el.hidden = true; }, 4000);
+      } else {
+        el.hidden = true;
+      }
+      return;
+    }
+    if (Array.isArray(data.messages)) {
+      data.messages.forEach(function (m) {
+        if (m && m.id && !chatSeen[m.id]) { chatSeen[m.id] = true; chatMessages.push(m); }
+      });
+      chatMessages.sort(function (a, b) { return a.ts - b.ts; });
+      renderChat();
+      return;
+    }
+    if (data.id && !chatSeen[data.id]) {
+      chatSeen[data.id] = true;
+      chatMessages.push(data);
+      if (data.player !== me) document.getElementById("chatTyping").hidden = true;
+      renderChat();
+    }
+  }
+  function publishChatLog() {
+    if (client && client.connected) {
+      client.publish(topicChat, JSON.stringify({ messages: chatMessages.slice(-100) }), { retain: true, qos: 0 });
+    }
+  }
+  var lastTypingAt = 0;
+  document.getElementById("chatInput").addEventListener("input", function () {
+    var now = Date.now();
+    if (client && client.connected && me !== -1 && now - lastTypingAt >= 250) {
+      lastTypingAt = now;
+      client.publish(topicChat, JSON.stringify({ player: me, typing: this.value }), { qos: 0 });
+    }
+  });
+  function sendChat() {
+    var input = document.getElementById("chatInput");
+    var text = input.value.trim();
+    if (!text) return;
+    if (me === -1) { toast("先に自分の名前をタップしてね"); return; }
+    var msg = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      player: me, text: text, ts: Date.now()
+    };
+    chatSeen[msg.id] = true;
+    chatMessages.push(msg);
+    renderChat();
+    input.value = "";
+    if (client && client.connected) {
+      client.publish(topicChat, JSON.stringify(msg), { qos: 0 });
+      client.publish(topicChat, JSON.stringify({ player: me, typing: "" }), { qos: 0 });
+      publishChatLog();
+    }
+  }
+  document.getElementById("chatSend").addEventListener("click", sendChat);
+  document.getElementById("chatInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") sendChat();
+  });
 
   // ---- actions ----
   function doPress(label, points, x, y) {
