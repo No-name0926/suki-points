@@ -1688,9 +1688,13 @@
   });
 
   document.getElementById("resetBtn").addEventListener("click", function () {
-    if (!confirm("ポイントを全部0に戻す？ふたりとも消えるよ")) return;
+    if (!confirm("ポイント・名前・履歴・ペット、全部消して最初からにする？ふたりとも消えるよ")) return;
     if (!confirm("本当にいいの？いまの合計は" + totals().sum + "pだよ。消したら戻せないよ")) return;
-    state = { epoch: state.epoch + 1, names: state.names, namesAt: state.namesAt, pet: state.pet, petAt: state.petAt, petPoints: {}, presses: [] };
+    state = { epoch: state.epoch + 1, names: ["プレイヤー1", "プレイヤー2"], namesAt: Date.now(), pet: "rabbit", petAt: Date.now(), petPoints: {}, presses: [] };
+    me = -1;
+    localStorage.removeItem("suki-points:me");
+    petShownKey = "";
+    historyTotal = -1;
     render();
     publishState();
     toast("リセットしたよ");
