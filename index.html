@@ -270,6 +270,11 @@
     font-family: inherit; cursor: pointer; white-space: nowrap;
   }
   .settings.modal .reset { margin-top: 16px; }
+  .faint-close {
+    display: block; margin: 10px auto 0; border: none; background: none;
+    color: var(--muted); opacity: .6; font-family: inherit;
+    font-size: 12px; font-weight: 700; cursor: pointer; padding: 6px 14px;
+  }
   .settings.modal.zukan-modal {
     margin-top: 6vh;
     max-height: calc(100dvh - 6vh - 24px);
@@ -391,7 +396,6 @@
     <section class="settings modal" id="settingsPanel">
       <div class="modal-head">
         <h2>設定</h2>
-        <button id="settingsClose" aria-label="閉じる">✕</button>
       </div>
       <label class="set-row">
         <span>効果音</span>
@@ -422,6 +426,7 @@
         <button id="guideBtn">ガイド</button>
       </div>
       <button id="resetBtn" class="reset">リセット</button>
+      <button id="settingsClose" class="faint-close">閉じる</button>
     </section>
   </div>
 
@@ -459,6 +464,7 @@
 </main>
 <div class="guide-bar" id="guideBar" hidden>
   <div class="guide-text" id="guideText"></div>
+  <button id="guideNext" hidden>次へ</button>
   <button id="guideSkip">スキップ</button>
 </div>
 <div class="toast" id="toast"></div>
@@ -782,7 +788,6 @@
     render();
     publishState();
     toast(SPECIES[id].label + "を育てるよ");
-    advanceGuide(2);
   }
   function cyclePet(dir) {
     var ids = Object.keys(SPECIES);
@@ -838,6 +843,7 @@
     burst(3, ev.clientX, ev.clientY, true);
     playSound(10, false);
     if (navigator.vibrate) navigator.vibrate(20);
+    advanceGuide(3);
   });
 
   // ---- pet zukan ----
@@ -909,8 +915,10 @@
   var guideStep = -1;
   var GUIDE_STEPS = [
     { text: "まず、自分の名前のカードをタップしてね", target: function () { return document.getElementById("players"); } },
-    { text: "つぎに「好き」ボタンを押してみて（長押しで連打もできるよ）", target: function () { return document.querySelector('.love[data-points="1"]'); } },
-    { text: "ペットは › やスワイプで切り替えられるよ。押してみて", target: function () { return document.getElementById("petNextBtn"); } },
+    { text: "ここがふたりの合計。下のバーが次のレベルまでだよ", info: true, target: function () { return document.querySelector(".total"); } },
+    { text: "「好き」ボタンを押してみて（長押しで連打もできるよ）", target: function () { return document.querySelector('.love[data-points="1"]'); } },
+    { text: "ペットはタップで撫でられるよ。‹ › やスワイプで切り替えもできる", target: function () { return document.getElementById("petArea"); } },
+    { text: "カレンダーは日ごとのポイント。濃い日ほどたくさん押した日だよ", info: true, target: function () { return document.querySelector(".calendar"); } },
     { text: "さいごに「設定」を開いてみて。テーマやアプリ化はここだよ", target: function () { return document.getElementById("settingsBtn"); } }
   ];
   function clearGuideTarget() {
@@ -928,6 +936,7 @@
       return;
     }
     bar.hidden = false;
+    document.getElementById("guideNext").hidden = !GUIDE_STEPS[guideStep].info;
     document.getElementById("guideText").textContent =
       (guideStep + 1) + "/" + GUIDE_STEPS.length + "　" + GUIDE_STEPS[guideStep].text;
     var target = GUIDE_STEPS[guideStep].target();
@@ -951,6 +960,9 @@
     if (guideStep === step) { guideStep++; showGuideStep(); }
   }
   function startGuide() { guideStep = 0; showGuideStep(); }
+  document.getElementById("guideNext").addEventListener("click", function () {
+    if (guideStep >= 0 && GUIDE_STEPS[guideStep].info) { guideStep++; showGuideStep(); }
+  });
   document.getElementById("guideSkip").addEventListener("click", function () {
     guideStep = GUIDE_STEPS.length;
     showGuideStep();
@@ -1409,7 +1421,7 @@
     state.petPoints[press.pet] = (state.petPoints[press.pet] || 0) + points;
     var before = totals().sum;
     state.presses.push(press);
-    advanceGuide(1);
+    advanceGuide(2);
     seenEventIds[press.id] = true;
     render();
     burst(points, x || window.innerWidth / 2, y || window.innerHeight / 2);
@@ -1572,7 +1584,7 @@
   volumeRange.value = volume;
   volumeValue.textContent = volume;
   document.getElementById("settingsBtn").addEventListener("click", function () {
-    advanceGuide(3);
+    advanceGuide(5);
     settingsBackdrop.hidden = false;
   });
   document.getElementById("settingsClose").addEventListener("click", function () {
