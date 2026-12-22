@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>好きポイント</title>
+<meta name="description" content="ふたりで好きボタンを押して、好きポイントをためるアプリ。好き1p・大好き3p・愛してる10p。">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100dvh;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: linear-gradient(160deg, #fff5f7 0%, #ffe4ec 55%, #ffd6e4 100%);
+    color: #5b2a3a; display: flex; justify-content: center;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  main { width: 100%; max-width: 480px; }
+  h1 { text-align: center; font-size: 28px; margin: 8px 0 2px; letter-spacing: .04em; }
+  .sub { text-align: center; color: #a35d74; font-size: 13px; margin-bottom: 14px; }
+  .status { text-align: center; font-size: 12px; margin-bottom: 12px; color: #a35d74; }
+  .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ccc; margin-right: 6px; vertical-align: 1px; }
+  .status.online .dot { background: #3ecf6f; }
+  .total {
+    background: #fff; border-radius: 24px; padding: 18px; text-align: center;
+    box-shadow: 0 8px 24px rgba(230, 90, 130, .18); margin-bottom: 14px;
+  }
+  .total .label { font-size: 13px; color: #a35d74; }
+  .total .points { font-size: 52px; font-weight: 800; line-height: 1.1; color: #e5457b; }
+  .total .level { font-size: 14px; font-weight: 700; }
+  .players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .player {
+    background: rgba(255,255,255,.75); border: 3px solid transparent; border-radius: 20px;
+    padding: 14px 10px; text-align: center; cursor: pointer; transition: border-color .15s, transform .1s;
+  }
+  .player:active { transform: scale(.97); }
+  .player.selected { border-color: #e5457b; background: #fff; }
+  .player .name { font-weight: 800; font-size: 17px; word-break: break-all; }
+  .player .p { font-size: 30px; font-weight: 800; color: #e5457b; line-height: 1.2; }
+  .player .counts { font-size: 11px; color: #a35d74; }
+  .player .lead { font-size: 11px; font-weight: 800; color: #f59e0b; min-height: 14px; }
+  .who { text-align: center; font-size: 13px; color: #a35d74; margin-bottom: 10px; }
+  .buttons { display: grid; gap: 12px; margin-bottom: 16px; }
+  button.love {
+    border: none; border-radius: 999px; padding: 18px; font-size: 20px; font-weight: 800;
+    font-family: inherit; cursor: pointer; color: #fff; position: relative;
+    box-shadow: 0 6px 18px rgba(230, 90, 130, .35); transition: transform .08s;
+    touch-action: manipulation; user-select: none;
+  }
+  button.love:active { transform: scale(.95); }
+  button.love small { display: block; font-size: 12px; font-weight: 700; opacity: .9; }
+  .b1 { background: linear-gradient(135deg, #f9a8c0, #f472a0); }
+  .b3 { background: linear-gradient(135deg, #f472a0, #e5457b); }
+  .b10 { background: linear-gradient(135deg, #e5457b, #c2185b); font-size: 23px; padding: 22px; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .row button {
+    border: 2px solid #f3b8cb; background: #fff; color: #c2436f; border-radius: 999px;
+    padding: 9px 16px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer;
+  }
+  .history { background: rgba(255,255,255,.8); border-radius: 20px; padding: 14px 16px; }
+  .history h2 { font-size: 14px; margin: 0 0 8px; }
+  .history ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .history li { padding: 5px 0; border-bottom: 1px dashed #f6cfdc; display: flex; justify-content: space-between; }
+  .history li:last-child { border-bottom: none; }
+  .history .empty { color: #a35d74; font-size: 13px; }
+  .heart {
+    position: fixed; pointer-events: none; z-index: 50; font-size: 26px;
+    animation: floatUp 1.4s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(0) scale(.6); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translateY(-180px) scale(1.3) rotate(14deg); opacity: 0; }
+  }
+  .pop {
+    position: fixed; pointer-events: none; z-index: 51; font-weight: 800; color: #e5457b;
+    font-size: 24px; text-shadow: 0 2px 0 #fff; animation: floatUp 1.2s ease-out forwards;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: #5b2a3a; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px;
+    opacity: 0; transition: .25s; z-index: 60; pointer-events: none; max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<main>
+  <h1>好きポイント</h1>
+  <div class="sub">ふたりで押して、好きをためよう</div>
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">接続中…</span></div>
+
+  <section class="total">
+    <div class="label">ふたりの合計</div>
+    <div class="points"><span id="totalPoints">0</span>p</div>
+    <div class="level" id="level">これから</div>
+  </section>
+
+  <div class="who">いま押すのはどっち？（タップで切替）</div>
+  <section class="players" id="players"></section>
+
+  <section class="buttons">
+    <button class="love b1" data-label="好き" data-points="1">好き<small>+1p</small></button>
+    <button class="love b3" data-label="大好き" data-points="3">大好き<small>+3p</small></button>
+    <button class="love b10" data-label="愛してる" data-points="10">愛してる<small>+10p</small></button>
+  </section>
+
+  <div class="row">
+    <button id="shareBtn">ふたり用リンクをコピー</button>
+    <button id="renameBtn">名前を変える</button>
+    <button id="undoBtn">ひとつ戻す</button>
+    <button id="resetBtn">リセット</button>
+  </div>
+
+  <section class="history">
+    <h2>最近のきゅん</h2>
+    <ul id="historyList"></ul>
+    <div class="empty" id="historyEmpty">まだ何も押されてないよ。最初の1pをどうぞ。</div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // ---- room (the link hash is the shared room key) ----
+  function randomRoom() {
+    var chars = "abcdefghjkmnpqrstuvwxyz23456789", s = "";
+    for (var i = 0; i < 10; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+  var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var room = params.get("room");
+  if (!room) {
+    room = randomRoom();
+    history.replaceState(null, "", "#room=" + room);
+  }
+  var topicState = "suki-points/v1/" + room + "/state";
+  var topicEvent = "suki-points/v1/" + room + "/event";
+  var storageKey = "suki-points:" + room;
+
+  // ---- state ----
+  // presses: [{id, player, label, points, ts}] — merged by id, so two phones
+  // pressing at the same time never lose points.
+  var state = { epoch: 0, names: ["りくと", "ゆな"], namesAt: 0, presses: [] };
+  try {
+    var saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (saved && Array.isArray(saved.presses)) state = saved;
+  } catch (e) { /* ignore */ }
+
+  var me = Number(localStorage.getItem(storageKey + ":me") || 0) === 1 ? 1 : 0;
+  var seenEventIds = {};
+
+  function totals() {
+    var t = [0, 0], counts = [{}, {}];
+    state.presses.forEach(function (p) {
+      t[p.player] += p.points;
+      counts[p.player][p.label] = (counts[p.player][p.label] || 0) + (p.points > 0 ? 1 : -1);
+    });
+    return { points: t, counts: counts, sum: t[0] + t[1] };
+  }
+
+  function levelFor(sum) {
+    if (sum >= 1000) return "伝説のふたり";
+    if (sum >= 500) return "好きがあふれてる";
+    if (sum >= 200) return "らぶらぶ";
+    if (sum >= 100) return "いい感じ";
+    if (sum >= 30) return "きゅんきゅん";
+    if (sum > 0) return "はじまった";
+    return "これから";
+  }
+
+  function saveLocal() {
+    try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  // ---- rendering ----
+  var playersEl = document.getElementById("players");
+  function render() {
+    var t = totals();
+    document.getElementById("totalPoints").textContent = t.sum;
+    document.getElementById("level").textContent = levelFor(t.sum);
+    playersEl.innerHTML = "";
+    state.names.forEach(function (name, i) {
+      var c = t.counts[i];
+      var div = document.createElement("div");
+      div.className = "player" + (me === i ? " selected" : "");
+      var lead = t.points[i] > t.points[1 - i] ? "リード中" : "";
+      div.innerHTML =
+        '<div class="lead"></div><div class="name"></div>' +
+        '<div class="p"></div><div class="counts"></div>';
+      div.querySelector(".lead").textContent = lead;
+      div.querySelector(".name").textContent = name;
+      div.querySelector(".p").textContent = t.points[i] + "p";
+      div.querySelector(".counts").textContent =
+        "好き×" + (c["好き"] || 0) + "　大好き×" + (c["大好き"] || 0) + "　愛してる×" + (c["愛してる"] || 0);
+      div.addEventListener("click", function () {
+        me = i;
+        localStorage.setItem(storageKey + ":me", String(me));
+        render();
+      });
+      playersEl.appendChild(div);
+    });
+    var list = document.getElementById("historyList");
+    var recent = state.presses.filter(function (p) { return p.points > 0; }).slice(-12).reverse();
+    list.innerHTML = "";
+    document.getElementById("historyEmpty").style.display = recent.length ? "none" : "block";
+    recent.forEach(function (p) {
+      var li = document.createElement("li");
+      var d = new Date(p.ts);
+      var time = (d.getMonth() + 1) + "/" + d.getDate() + " " +
+        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      var left = document.createElement("span");
+      left.textContent = state.names[p.player] + "「" + p.label + "」";
+      var right = document.createElement("span");
+      right.textContent = "+" + p.points + "p　" + time;
+      li.appendChild(left); li.appendChild(right);
+      list.appendChild(li);
+    });
+    saveLocal();
+  }
+
+  // ---- hearts ----
+  function burst(points, x, y) {
+    var n = points >= 10 ? 14 : points >= 3 ? 7 : 3;
+    for (var i = 0; i < n; i++) {
+      var h = document.createElement("div");
+      h.className = "heart";
+      h.textContent = ["♥", "♡", "💗", "💖"][Math.floor(Math.random() * 4)];
+      h.style.left = (x + (Math.random() * 120 - 60)) + "px";
+      h.style.top = (y + (Math.random() * 30 - 15)) + "px";
+      h.style.fontSize = (18 + Math.random() * 22) + "px";
+      document.body.appendChild(h);
+      setTimeout(function (el) { el.remove(); }, 1500, h);
+    }
+    var pop = document.createElement("div");
+    pop.className = "pop";
+    pop.textContent = "+" + points + "p";
+    pop.style.left = (x - 18) + "px";
+    pop.style.top = (y - 34) + "px";
+    document.body.appendChild(pop);
+    setTimeout(function () { pop.remove(); }, 1300);
+  }
+
+  function toast(msg) {
+    var el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    setTimeout(function () { el.classList.remove("show"); }, 2400);
+  }
+
+  // ---- realtime sync over a public MQTT broker (no account needed) ----
+  var client = null;
+  var statusEl = document.getElementById("status");
+  var statusText = document.getElementById("statusText");
+
+  function publishState() {
+    if (client && client.connected) {
+      client.publish(topicState, JSON.stringify(state), { retain: true, qos: 1 });
+    }
+  }
+
+  function mergeState(incoming) {
+    if (!incoming || !Array.isArray(incoming.presses)) return;
+    if (incoming.epoch > state.epoch) {
+      state = incoming;
+    } else if (incoming.epoch === state.epoch) {
+      var byId = {};
+      state.presses.forEach(function (p) { byId[p.id] = p; });
+      var added = false;
+      incoming.presses.forEach(function (p) {
+        if (!byId[p.id]) { byId[p.id] = p; added = true; }
+      });
+      state.presses = Object.values(byId).sort(function (a, b) { return a.ts - b.ts; });
+      if (incoming.namesAt > state.namesAt) {
+        state.names = incoming.names;
+        state.namesAt = incoming.namesAt;
+        added = true;
+      }
+      if (added) publishState(); // share the merged union back
+    } else {
+      publishState(); // ours is newer (e.g. after reset)
+      return;
+    }
+    render();
+  }
+
+  var brokers = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
+  var brokerIndex = 0;
+  var everConnected = false;
+  function connect() {
+    client = mqtt.connect(brokers[brokerIndex], {
+      clientId: "suki-" + Math.random().toString(16).slice(2, 10),
+      reconnectPeriod: 3000,
+      connectTimeout: 8000
+    });
+    client.on("connect", function () {
+      everConnected = true;
+      statusEl.classList.add("online");
+      statusText.textContent = "リアルタイム接続中";
+      client.subscribe([topicState, topicEvent], { qos: 1 });
+      publishState();
+    });
+    client.on("reconnect", function () {
+      statusEl.classList.remove("online");
+      statusText.textContent = "再接続中…";
+    });
+    client.on("error", function () {
+      if (!everConnected && brokerIndex < brokers.length - 1) {
+        brokerIndex++;
+        try { client.end(true); } catch (e) { /* ignore */ }
+        connect();
+      }
+    });
+    client.on("offline", function () {
+      statusEl.classList.remove("online");
+      statusText.textContent = "オフライン（押した分はこの端末に保存）";
+    });
+    client.on("message", function (topic, payload) {
+      var data;
+      try { data = JSON.parse(payload.toString()); } catch (e) { return; }
+      if (topic === topicState) {
+        mergeState(data);
+      } else if (topic === topicEvent && data && data.id && !seenEventIds[data.id]) {
+        seenEventIds[data.id] = true;
+        // partner pressed: celebrate in the middle of the screen
+        burst(data.points, window.innerWidth / 2, window.innerHeight * 0.42);
+        toast(state.names[data.player] + "「" + data.label + "」+" + data.points + "p");
+      }
+    });
+  }
+
+  // ---- actions ----
+  document.querySelectorAll("button.love").forEach(function (btn) {
+    btn.addEventListener("click", function (ev) {
+      var label = btn.dataset.label;
+      var points = Number(btn.dataset.points);
+      var press = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+        player: me, label: label, points: points, ts: Date.now()
+      };
+      state.presses.push(press);
+      seenEventIds[press.id] = true;
+      render();
+      burst(points, ev.clientX || window.innerWidth / 2, ev.clientY || window.innerHeight / 2);
+      publishState();
+      if (client && client.connected) {
+        client.publish(topicEvent, JSON.stringify(press), { qos: 1 });
+      }
+    });
+  });
+
+  document.getElementById("shareBtn").addEventListener("click", function () {
+    var url = location.href;
+    if (navigator.share) {
+      navigator.share({ title: "好きポイント", text: "ふたりで好きポイントためよう", url: url })
+        .catch(function () { /* cancelled */ });
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(function () {
+        toast("リンクをコピーしたよ。相手に送ってね");
+      });
+    } else {
+      prompt("このリンクを相手に送ってね", url);
+    }
+  });
+
+  document.getElementById("renameBtn").addEventListener("click", function () {
+    var a = prompt("ひとり目の名前", state.names[0]);
+    if (a === null) return;
+    var b = prompt("ふたり目の名前", state.names[1]);
+    if (b === null) return;
+    state.names = [a.trim() || state.names[0], b.trim() || state.names[1]];
+    state.namesAt = Date.now();
+    render();
+    publishState();
+  });
+
+  document.getElementById("undoBtn").addEventListener("click", function () {
+    // remove my most recent press; a tombstone press cancels it on both phones
+    for (var i = state.presses.length - 1; i >= 0; i--) {
+      var p = state.presses[i];
+      if (p.player === me && p.points > 0) {
+        state.presses.push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+          player: me, label: p.label, points: -p.points, ts: Date.now()
+        });
+        render();
+        publishState();
+        toast("ひとつ戻したよ");
+        return;
+      }
+    }
+    toast("戻せる分がないよ");
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    if (!confirm("ポイントを全部0に戻す？ふたりとも消えるよ")) return;
+    state = { epoch: state.epoch + 1, names: state.names, namesAt: state.namesAt, presses: [] };
+    render();
+    publishState();
+    toast("リセットしたよ");
+  });
+
+  render();
+  connect();
+})();
+</script>
+</body>
+</html>
