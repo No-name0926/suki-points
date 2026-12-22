@@ -179,7 +179,11 @@
     border-left: 3px solid currentColor; padding-left: 7px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;
   }
-  .msg-menu { margin-top: 38vh; }
+  #msgMenuBackdrop { background: rgba(0,0,0,.18); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .msg-menu {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    width: min(280px, calc(100vw - 48px)); margin: 0; padding: 10px;
+  }
   .msg-menu .set-buttons button { width: 100%; }
   .chat-row-msg { position: relative; width: 100%; display: flex; touch-action: pan-y; }
   .chat-row-msg.mine { justify-content: flex-end; }
@@ -1732,7 +1736,12 @@
         if (!moved) {
           menuTarget = m;
           document.getElementById("msgDelete").style.display = m.player === me ? "" : "none";
-          document.getElementById("msgMenuBackdrop").hidden = false;
+          var bd = document.getElementById("msgMenuBackdrop");
+          bd.hidden = false;
+          var menu = bd.querySelector(".msg-menu");
+          var rect = div.getBoundingClientRect();
+          var top = Math.min(rect.bottom + 8, window.innerHeight - 220);
+          menu.style.top = Math.max(12, top) + "px";
           if (navigator.vibrate) navigator.vibrate(20);
         }
       }, 450);
