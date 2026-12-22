@@ -226,7 +226,9 @@
     to { transform: translateY(0); opacity: 1; }
   }
   .modal-head h2 { font-size: 24px; margin: 0; }
-  .settings.modal.invite-modal { margin-top: 36vh; }
+  .settings.modal.invite-modal { margin-top: 38vh; }
+  .backup-info { color: var(--muted); font-weight: 700; font-size: 14px; line-height: 1.9; margin: 6px 0 14px; }
+  .backup-info b { color: var(--text); }
   .invite-label { text-align: center; color: var(--muted); font-weight: 700; margin: 10px 0 2px; }
   .invite-code-box {
     display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -467,6 +469,7 @@
   <div class="modal-backdrop" id="backupBackdrop" hidden>
     <section class="settings modal invite-modal" role="dialog" aria-modal="true" aria-label="バックアップ">
       <div class="modal-head"><h2>バックアップ</h2></div>
+      <div class="backup-info" id="backupInfo"></div>
       <div class="set-buttons invite-buttons">
         <button id="backupBtn">保存</button>
         <button id="restoreBtn">読み込み</button>
@@ -949,6 +952,15 @@
     deferredInstall = ev;
   });
   document.getElementById("backupOpenBtn").addEventListener("click", function () {
+    var t = totals();
+    var first = state.presses.length ? new Date(Math.min.apply(null, state.presses.map(function (p) { return p.ts; }))) : null;
+    document.getElementById("backupInfo").innerHTML =
+      "名前　<b></b>・<b></b><br>合計　<b>" + t.sum.toLocaleString() + "p</b><br>" +
+      (first ? "開始日　<b>" + first.getFullYear() + "/" + (first.getMonth() + 1) + "/" + first.getDate() + "</b><br>" : "") +
+      "履歴　<b>" + state.presses.length.toLocaleString() + "件</b>";
+    var bs = document.getElementById("backupInfo").querySelectorAll("b");
+    bs[0].textContent = state.names[0];
+    bs[1].textContent = state.names[1];
     document.getElementById("backupBackdrop").hidden = false;
   });
   document.getElementById("backupClose").addEventListener("click", function () {
