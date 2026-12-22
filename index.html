@@ -1752,6 +1752,11 @@
     historyTotal = -1;
     render();
     publishState();
+    document.getElementById("settingsBackdrop").hidden = true;
+    document.getElementById("zukanBackdrop").hidden = true;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    localStorage.removeItem("suki-points:guideSeen");
+    setTimeout(startGuide, 700);
     toast("リセットしたよ");
   });
 
