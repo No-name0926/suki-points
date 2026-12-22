@@ -1653,8 +1653,6 @@
       if (data.typing) {
         el.hidden = false;
         el.textContent = (state.names[data.player] || "") + "：" + data.typing;
-        clearTimeout(typingTimer);
-        typingTimer = setTimeout(function () { el.hidden = true; }, 4000);
       } else {
         el.hidden = true;
       }
@@ -1683,7 +1681,7 @@
   var lastTypingAt = 0;
   document.getElementById("chatInput").addEventListener("input", function () {
     var now = Date.now();
-    if (client && client.connected && me !== -1 && now - lastTypingAt >= 250) {
+    if (client && client.connected && me !== -1 && now - lastTypingAt >= 80) {
       lastTypingAt = now;
       client.publish(topicChat, JSON.stringify({ player: me, typing: this.value }), { qos: 0 });
     }
