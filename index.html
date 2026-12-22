@@ -39,6 +39,7 @@
     --border-soft:#2f4a40; --bar-bg:#243b33; --btn-text:#7ee8c7; --dot-pattern:rgba(255,255,255,.06);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
   body {
     margin: 0; min-height: 100dvh;
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -224,6 +225,10 @@
     to { transform: translateY(0); opacity: 1; }
   }
   .modal-head h2 { font-size: 24px; margin: 0; }
+  .invite-modal { margin-top: 24vh; }
+  .invite-label { text-align: center; color: var(--muted); font-weight: 700; margin: 10px 0 2px; }
+  .invite-code { text-align: center; font-size: 34px; font-weight: 900; letter-spacing: 2px; margin: 0 0 16px; word-break: break-all; }
+  .invite-buttons { grid-template-columns: 1fr; }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .modal-head h2 { font-size: 24px; margin: 0; }
   .modal-head button {
@@ -419,7 +424,7 @@
       </div>
       <div class="set-divider"></div>
       <div class="set-buttons">
-        <button id="shareBtn">リンクをコピー</button>
+        <button id="shareBtn">招待</button>
         <button id="renameBtn">名前変更</button>
         <button id="backupBtn">バックアップ</button>
         <button id="restoreBtn">復元</button>
@@ -430,6 +435,20 @@
       </div>
       <button id="resetBtn" class="reset">リセット</button>
       <button id="settingsClose" class="faint-close">閉じる</button>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="inviteBackdrop" hidden>
+    <section class="modal invite-modal" role="dialog" aria-modal="true" aria-label="招待">
+      <div class="modal-head"><h2>招待</h2></div>
+      <p class="invite-label">部屋コード</p>
+      <p class="invite-code" id="inviteCode"></p>
+      <div class="set-buttons invite-buttons">
+        <button id="copyCodeBtn">コードをコピー</button>
+        <button id="copyLinkBtn">リンクをコピー</button>
+        <button id="snsShareBtn">SNSでシェア</button>
+      </div>
+      <button id="inviteClose" class="faint-close">閉じる</button>
     </section>
   </div>
 
@@ -1561,17 +1580,32 @@
     }
   });
 
+  function copyText(text, message) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(message); }, function () { prompt("コピーしてね", text); });
+    } else { prompt("コピーしてね", text); }
+  }
   document.getElementById("shareBtn").addEventListener("click", function () {
-    var url = location.href;
+    document.getElementById("inviteCode").textContent = room;
+    document.getElementById("inviteBackdrop").hidden = false;
+  });
+  document.getElementById("inviteClose").addEventListener("click", function () {
+    document.getElementById("inviteBackdrop").hidden = true;
+  });
+  document.getElementById("inviteBackdrop").addEventListener("click", function (event) {
+    if (event.target === this) this.hidden = true;
+  });
+  document.getElementById("copyCodeBtn").addEventListener("click", function () {
+    copyText(room, "部屋コードをコピーしたよ");
+  });
+  document.getElementById("copyLinkBtn").addEventListener("click", function () {
+    copyText(location.href, "リンクをコピーしたよ。相手に送ってね");
+  });
+  document.getElementById("snsShareBtn").addEventListener("click", function () {
     if (navigator.share) {
-      navigator.share({ title: "好きポイント", text: "ふたりで好きポイントためよう", url: url })
-        .catch(function () { /* cancelled */ });
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(function () {
-        toast("リンクをコピーしたよ。相手に送ってね");
-      });
+      navigator.share({ title: "好きポイント", text: "好きポイントで遊ぼう！部屋コード: " + room, url: location.href }).catch(function () {});
     } else {
-      prompt("このリンクを相手に送ってね", url);
+      copyText(location.href, "リンクをコピーしたよ。相手に送ってね");
     }
   });
 
