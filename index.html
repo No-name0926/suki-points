@@ -65,6 +65,32 @@
   .history li { padding: 5px 0; border-bottom: 1px dashed #f6cfdc; display: flex; justify-content: space-between; }
   .history li:last-child { border-bottom: none; }
   .history .empty { color: #a35d74; font-size: 13px; }
+  .calendar { background: rgba(255,255,255,.8); border-radius: 20px; padding: 14px 16px; margin-top: 14px; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cal-head h2 { font-size: 15px; margin: 0; }
+  .cal-head button {
+    border: 2px solid #f3b8cb; background: #fff; color: #c2436f; border-radius: 999px;
+    width: 34px; height: 34px; font-size: 18px; font-weight: 800; font-family: inherit; cursor: pointer;
+  }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-week div { text-align: center; font-size: 11px; color: #a35d74; padding: 2px 0; }
+  .cal-day {
+    aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 12px; cursor: pointer;
+    background: rgba(229,69,123,.05); color: #5b2a3a; border: 2px solid transparent;
+  }
+  .cal-day .d { font-weight: 700; line-height: 1.1; }
+  .cal-day .pts { font-size: 9px; line-height: 1.1; opacity: .9; }
+  .cal-day.today { border-color: #e5457b; }
+  .cal-day.selected { border-color: #5b2a3a; }
+  .cal-day.blank { background: transparent; cursor: default; }
+  .cal-detail { font-size: 13px; color: #a35d74; text-align: center; margin-top: 10px; min-height: 18px; }
+  button.reset {
+    display: block; width: 100%; margin-top: 22px; border: none; border-radius: 999px;
+    padding: 14px; font-size: 15px; font-weight: 800; font-family: inherit; cursor: pointer;
+    background: #d32f2f; color: #fff; box-shadow: 0 6px 18px rgba(211,47,47,.35);
+  }
+  button.reset:active { transform: scale(.97); }
   .heart {
     position: fixed; pointer-events: none; z-index: 50; font-size: 26px;
     animation: floatUp 1.4s ease-out forwards;
@@ -113,9 +139,6 @@
     <button id="shareBtn">ふたり用リンクをコピー</button>
     <button id="renameBtn">名前を変える</button>
     <button id="undoBtn">ひとつ戻す</button>
-    <button id="backupBtn">バックアップをコピー</button>
-    <button id="restoreBtn">バックアップから戻す</button>
-    <button id="resetBtn">リセット</button>
   </div>
 
   <section class="history">
@@ -123,6 +146,21 @@
     <ul id="historyList"></ul>
     <div class="empty" id="historyEmpty">まだ何も押されてないよ。最初の1pをどうぞ。</div>
   </section>
+
+  <section class="calendar">
+    <div class="cal-head">
+      <button id="calPrev" aria-label="前の月">‹</button>
+      <h2 id="calTitle"></h2>
+      <button id="calNext" aria-label="次の月">›</button>
+    </div>
+    <div class="cal-grid cal-week">
+      <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-detail" id="calDetail">日付をタップすると、その日の内訳が出るよ</div>
+  </section>
+
+  <button id="resetBtn" class="reset">リセット</button>
 </main>
 <div class="toast" id="toast"></div>
 
@@ -196,6 +234,66 @@
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) { /* ignore */ }
   }
 
+  // ---- calendar ----
+  var calCursor = new Date(); calCursor.setDate(1);
+  var calSelected = null; // "YYYY-M-D"
+
+  function dailyTotals() {
+    var map = {};
+    state.presses.forEach(function (p) {
+      var d = new Date(p.ts);
+      var key = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+      if (!map[key]) map[key] = [0, 0];
+      map[key][p.player] += p.points;
+    });
+    return map;
+  }
+
+  function renderCalendar() {
+    var year = calCursor.getFullYear(), month = calCursor.getMonth();
+    document.getElementById("calTitle").textContent = year + "年" + (month + 1) + "月";
+    var map = dailyTotals();
+    var grid = document.getElementById("calGrid");
+    grid.innerHTML = "";
+    var firstDay = new Date(year, month, 1).getDay();
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+    var today = new Date();
+    for (var i = 0; i < firstDay; i++) {
+      var blank = document.createElement("div");
+      blank.className = "cal-day blank";
+      grid.appendChild(blank);
+    }
+    for (var day = 1; day <= daysInMonth; day++) {
+      (function (day) {
+        var key = year + "-" + (month + 1) + "-" + day;
+        var pair = map[key] || [0, 0];
+        var pts = pair[0] + pair[1];
+        var cell = document.createElement("div");
+        cell.className = "cal-day";
+        if (today.getFullYear() === year && today.getMonth() === month && today.getDate() === day) {
+          cell.classList.add("today");
+        }
+        if (calSelected === key) cell.classList.add("selected");
+        if (pts > 0) {
+          var intensity = Math.min(1, Math.log10(pts + 1) / 4);
+          cell.style.background = "rgba(229,69,123," + (0.10 + 0.85 * intensity).toFixed(2) + ")";
+          if (intensity > 0.5) cell.style.color = "#fff";
+        }
+        cell.innerHTML = '<div class="d"></div><div class="pts"></div>';
+        cell.querySelector(".d").textContent = day;
+        cell.querySelector(".pts").textContent = pts > 0 ? pts + "p" : "";
+        cell.addEventListener("click", function () {
+          calSelected = key;
+          document.getElementById("calDetail").textContent =
+            (month + 1) + "/" + day + "　合計" + pts + "p（" +
+            state.names[0] + " " + pair[0] + "p・" + state.names[1] + " " + pair[1] + "p）";
+          renderCalendar();
+        });
+        grid.appendChild(cell);
+      })(day);
+    }
+  }
+
   // ---- rendering ----
   var playersEl = document.getElementById("players");
   function render() {
@@ -253,6 +351,7 @@
       li.appendChild(left); li.appendChild(right);
       list.appendChild(li);
     });
+    renderCalendar();
     saveLocal();
   }
 
@@ -459,32 +558,13 @@
     toast("戻せる分がないよ");
   });
 
-  document.getElementById("backupBtn").addEventListener("click", function () {
-    var text = JSON.stringify(state);
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(function () {
-        toast("バックアップをコピーしたよ。メモに貼って保存してね");
-      });
-    } else {
-      prompt("これをコピーして保存してね", text);
-    }
+  document.getElementById("calPrev").addEventListener("click", function () {
+    calCursor.setMonth(calCursor.getMonth() - 1);
+    renderCalendar();
   });
-
-  document.getElementById("restoreBtn").addEventListener("click", function () {
-    var text = prompt("バックアップの文字列を貼ってね");
-    if (!text) return;
-    try {
-      var data = JSON.parse(text);
-      if (!data || !Array.isArray(data.presses) || !Array.isArray(data.names)) throw new Error("bad");
-      if (!confirm("いまのポイントをバックアップの内容に戻す？")) return;
-      state = data;
-      state.epoch = (state.epoch || 0) + 1;
-      render();
-      publishState();
-      toast("バックアップから戻したよ");
-    } catch (e) {
-      toast("その文字列は読み取れなかったよ");
-    }
+  document.getElementById("calNext").addEventListener("click", function () {
+    calCursor.setMonth(calCursor.getMonth() + 1);
+    renderCalendar();
   });
 
   document.getElementById("resetBtn").addEventListener("click", function () {
