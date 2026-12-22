@@ -1755,18 +1755,20 @@
     }
   }
   document.getElementById("replyCancel").addEventListener("click", function () { setReply(null); });
+  var openMenuId = null;
   function showInlineMenu(row, m) {
     var old = document.querySelector(".inline-msg-menu");
     var wasForThis = old && old.previousSibling === row;
     if (old) old.remove();
-    if (wasForThis) return;
+    if (wasForThis) { openMenuId = null; return; }
+    openMenuId = m.id;
     var menu = document.createElement("div");
     menu.className = "inline-msg-menu";
     function addBtn(label, cls, fn) {
       var b = document.createElement("button");
       b.textContent = label;
       if (cls) b.className = cls;
-      b.addEventListener("click", function () { menu.remove(); fn(); });
+      b.addEventListener("click", function () { openMenuId = null; menu.remove(); fn(); });
       menu.appendChild(b);
     }
     addBtn("コピー", "", function () {
@@ -1898,6 +1900,12 @@
       row.appendChild(arrow);
       log.appendChild(row);
       attachMsgGestures(row, m);
+      if (openMenuId === m.id) {
+        var keepId = openMenuId;
+        openMenuId = null;
+        showInlineMenu(row, m);
+        openMenuId = keepId;
+      }
     });
     log.scrollTop = log.scrollHeight;
   }
