@@ -1640,10 +1640,20 @@
         connect();
       }
     });
+    var offlineTimer = null;
     client.on("offline", function () {
       statusEl.classList.remove("online");
       statusText.textContent = "オフライン（押した分はこの端末に保存）";
+      clearTimeout(offlineTimer);
+      offlineTimer = setTimeout(function () {
+        var last = Number(sessionStorage.getItem("suki-points:lastReload") || 0);
+        if (Date.now() - last > 30000) {
+          sessionStorage.setItem("suki-points:lastReload", String(Date.now()));
+          location.reload();
+        }
+      }, 6000);
     });
+    client.on("connect", function () { clearTimeout(offlineTimer); });
     client.on("message", function (topic, payload) {
       var data;
       try { data = JSON.parse(payload.toString()); } catch (e) { return; }
