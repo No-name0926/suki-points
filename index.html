@@ -160,6 +160,11 @@
     <div class="cal-detail" id="calDetail">日付をタップすると、その日の内訳が出るよ</div>
   </section>
 
+  <div class="row" style="margin-top:18px">
+    <button id="backupBtn">バックアップをコピー</button>
+    <button id="restoreBtn">バックアップから戻す</button>
+  </div>
+
   <button id="resetBtn" class="reset">リセット</button>
 </main>
 <div class="toast" id="toast"></div>
@@ -567,8 +572,37 @@
     renderCalendar();
   });
 
+  document.getElementById("backupBtn").addEventListener("click", function () {
+    var text = JSON.stringify(state);
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast("バックアップをコピーしたよ。メモに貼って保存してね");
+      });
+    } else {
+      prompt("これをコピーして保存してね", text);
+    }
+  });
+
+  document.getElementById("restoreBtn").addEventListener("click", function () {
+    var text = prompt("バックアップの文字列を貼ってね");
+    if (!text) return;
+    try {
+      var data = JSON.parse(text);
+      if (!data || !Array.isArray(data.presses) || !Array.isArray(data.names)) throw new Error("bad");
+      if (!confirm("いまのポイントをバックアップの内容に戻す？")) return;
+      state = data;
+      state.epoch = (state.epoch || 0) + 1;
+      render();
+      publishState();
+      toast("バックアップから戻したよ");
+    } catch (e) {
+      toast("その文字列は読み取れなかったよ");
+    }
+  });
+
   document.getElementById("resetBtn").addEventListener("click", function () {
     if (!confirm("ポイントを全部0に戻す？ふたりとも消えるよ")) return;
+    if (!confirm("本当にいいの？いまの合計は" + totals().sum + "pだよ。消したら戻せないよ")) return;
     state = { epoch: state.epoch + 1, names: state.names, namesAt: state.namesAt, presses: [] };
     render();
     publishState();
