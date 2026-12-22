@@ -75,6 +75,12 @@
   .player:active { transform: scale(.97); }
   .player.selected { border-color: var(--accent); background: var(--card); }
   .player .name { font-weight: 800; font-size: 17px; word-break: break-all; }
+  .name-row { display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .online-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: #c9c2d4; flex: none;
+    transition: background .3s, box-shadow .3s;
+  }
+  .online-dot.on { background: #3ecf6f; box-shadow: 0 0 0 3px rgba(62,207,111,.25); }
   .player .p { font-size: 30px; font-weight: 800; color: var(--accent); line-height: 1.2; }
   .player .counts { font-size: 11px; color: var(--muted); }
   .player .lead { font-size: 11px; font-weight: 800; color: #f59e0b; min-height: 14px; }
@@ -282,6 +288,24 @@
   }
   var topicState = "suki-points/v1/" + room + "/state";
   var topicEvent = "suki-points/v1/" + room + "/event";
+  var topicPresence = "suki-points/v1/" + room + "/presence";
+  var presenceAt = [0, 0]; // last heartbeat per player
+  function isOnline(i) { return Date.now() - presenceAt[i] < 35000; }
+  function publishPresence() {
+    if (me === -1) return;
+    presenceAt[me] = Date.now();
+    updatePresenceDots();
+    if (client && client.connected) {
+      client.publish(topicPresence + "/" + me, JSON.stringify({ player: me, ts: Date.now() }), { qos: 0 });
+    }
+  }
+  function updatePresenceDots() {
+    document.querySelectorAll(".player .online-dot").forEach(function (dot, i) {
+      dot.classList.toggle("on", isOnline(i));
+      dot.title = isOnline(i) ? "オンライン" : "オフライン";
+    });
+  }
+  setInterval(function () { publishPresence(); updatePresenceDots(); }, 10000);
   var storageKey = "suki-points:" + room;
 
   // ---- state ----
@@ -437,7 +461,7 @@
       div.className = "player" + (me === i ? " selected" : "");
       var lead = t.points[i] > t.points[1 - i] ? "リード中" : "";
       div.innerHTML =
-        '<div class="lead"></div><div class="name"></div>' +
+        '<div class="lead"></div><div class="name-row"><span class="online-dot"></span><span class="name"></span></div>' +
         '<div class="p"></div><div class="counts"></div>';
       div.querySelector(".lead").textContent = lead;
       div.querySelector(".name").textContent = name;
@@ -454,9 +478,11 @@
         me = i;
         localStorage.setItem(storageKey + ":me", String(me));
         render();
+        publishPresence();
       });
       playersEl.appendChild(div);
     });
+    updatePresenceDots();
     var list = document.getElementById("historyList");
     var recent = state.presses.filter(function (p) { return p.points > 0 && !p.agg; }).slice(-12).reverse();
     list.innerHTML = "";
@@ -619,7 +645,8 @@
       everConnected = true;
       statusEl.classList.add("online");
       statusText.textContent = "リアルタイム接続中";
-      client.subscribe([topicState, topicEvent], { qos: 1 });
+      client.subscribe([topicState, topicEvent, topicPresence + "/+"], { qos: 1 });
+      publishPresence();
       publishState();
     });
     client.on("reconnect", function () {
@@ -640,7 +667,12 @@
     client.on("message", function (topic, payload) {
       var data;
       try { data = JSON.parse(payload.toString()); } catch (e) { return; }
-      if (topic === topicState) {
+      if (topic.indexOf(topicPresence + "/") === 0) {
+        if (data && (data.player === 0 || data.player === 1)) {
+          presenceAt[data.player] = Date.now();
+          updatePresenceDots();
+        }
+      } else if (topic === topicState) {
         mergeState(data);
       } else if (topic === topicEvent && data && data.id && !seenEventIds[data.id]) {
         seenEventIds[data.id] = true;
