@@ -213,9 +213,9 @@
   }
   .modal-backdrop[hidden] { display: none; }
   .settings.modal {
-    width: min(480px, calc(100% - 24px)); margin: 14vh 12px 12px;
+    width: min(480px, calc(100% - 24px)); margin: 24vh 12px 12px;
     background: var(--card); border-radius: 24px; padding: 18px;
-    max-height: calc(100dvh - 14vh - 24px); overflow-y: auto;
+    max-height: calc(100dvh - 24vh - 24px); overflow-y: auto;
     animation: modalDown .28s ease-out;
     box-shadow: 0 18px 44px rgba(60, 25, 45, .28);
   }
@@ -223,6 +223,7 @@
     from { transform: translateY(-28px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
   }
+  .modal-head h2 { font-size: 24px; margin: 0; }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .modal-head h2 { font-size: 17px; margin: 0; }
   .modal-head button {
@@ -1051,7 +1052,13 @@
   var historyShown = 0;
   var historyTotal = -1;
   function historyItems() {
-    var raw = state.presses.filter(function (p) { return p.points > 0 && !p.agg; }).reverse();
+    var cancelled = {};
+    state.presses.forEach(function (p) {
+      if (p.points < 0 && p.targetId) cancelled[p.targetId] = true;
+    });
+    var raw = state.presses.filter(function (p) {
+      return p.points > 0 && !p.agg && !cancelled[p.id];
+    }).reverse();
     var grouped = [];
     raw.forEach(function (p) {
       var minute = Math.floor(p.ts / 60000);
