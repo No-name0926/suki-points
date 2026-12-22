@@ -534,7 +534,7 @@
       'style="filter:drop-shadow(0 4px 8px rgba(90,40,70,.25))">' + rects + "</svg>";
   }
   document.getElementById("petArea").addEventListener("click", function (ev) {
-    burst(3, ev.clientX, ev.clientY);
+    burst(3, ev.clientX, ev.clientY, true);
     playSound(10, false);
     if (navigator.vibrate) navigator.vibrate(20);
   });
@@ -682,7 +682,7 @@
   }
 
   // ---- hearts ----
-  function burst(points, x, y) {
+  function burst(points, x, y, hidePop) {
     var alive = document.querySelectorAll(".heart,.sparkle").length;
     var n = alive > 36 ? 1 : points >= 10 ? 10 : points >= 3 ? 6 : 3;
     var ring = document.createElement("div");
@@ -717,6 +717,7 @@
       document.body.appendChild(sp);
       setTimeout(function (el) { el.remove(); }, 1100, sp);
     }
+    if (hidePop) return;
     var pop = document.createElement("div");
     pop.className = "pop";
     pop.textContent = "+" + points + "p";
