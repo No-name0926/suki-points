@@ -181,6 +181,15 @@
   }
   .msg-menu { margin-top: 38vh; }
   .msg-menu .set-buttons button { width: 100%; }
+  .chat-row-msg { position: relative; width: 100%; display: flex; touch-action: pan-y; }
+  .chat-row-msg.mine { justify-content: flex-end; }
+  .chat-row-msg.theirs { justify-content: flex-start; }
+  .reply-arrow {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%) scale(.6);
+    width: 38px; height: 38px; border-radius: 50%;
+    background: #b9b9c2; color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 20px; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s;
+  }
   .chat-msg { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .chat-row button.emoji-btn {
     background: var(--card); border: 2px solid var(--border-soft);
@@ -1733,11 +1742,24 @@
         moved = true;
         clearTimeout(longTimer);
       }
-      if (dx < 0) div.style.transform = "translateX(" + Math.max(dx, -80) + "px)";
+      if (dx < 0) {
+        var bubble = div.querySelector(".chat-msg");
+        if (bubble) bubble.style.transform = "translateX(" + Math.max(dx, -80) + "px)";
+        var arrow = div.querySelector(".reply-arrow");
+        if (arrow) {
+          var on = dx < -35;
+          arrow.style.opacity = on ? "1" : String(Math.min(1, -dx / 35));
+          arrow.style.transform = "translateY(-50%) scale(" + (on ? 1 : 0.6 + Math.min(0.4, -dx / 90)) + ")";
+          arrow.style.background = dx < -55 ? "var(--accent)" : "#b9b9c2";
+        }
+      }
     }, { passive: true });
     function endTouch() {
       clearTimeout(longTimer);
-      div.style.transform = "";
+      var bubble = div.querySelector(".chat-msg");
+      if (bubble) { bubble.style.transition = "transform .18s"; bubble.style.transform = ""; }
+      var arrow = div.querySelector(".reply-arrow");
+      if (arrow) arrow.style.opacity = "0";
       if (dx < -55) setReply(m);
       dx = 0;
     }
@@ -1801,14 +1823,21 @@
         div.appendChild(quote);
       }
       div.appendChild(document.createTextNode(m.text));
-      attachMsgGestures(div, m);
       var meta = document.createElement("span");
       meta.className = "chat-meta";
       var time = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
       var read = m.player === me && m.readBy && m.readBy.indexOf(1 - me) !== -1;
       meta.textContent = (read ? "既読 " : "") + time;
       div.appendChild(meta);
-      log.appendChild(div);
+      var row = document.createElement("div");
+      row.className = "chat-row-msg " + (m.player === me ? "mine" : "theirs");
+      var arrow = document.createElement("span");
+      arrow.className = "reply-arrow";
+      arrow.textContent = "↩";
+      row.appendChild(div);
+      row.appendChild(arrow);
+      log.appendChild(row);
+      attachMsgGestures(row, m);
     });
     log.scrollTop = log.scrollHeight;
   }
