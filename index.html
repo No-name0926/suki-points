@@ -51,11 +51,11 @@
   }
   h1::before { content: "♡ "; color: var(--accent2); }
   h1::after { content: " ♡"; color: var(--accent2); }
-  .theme-row { display: flex; gap: 8px; }
+  .theme-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
   .theme-row button {
     border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text);
-    border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 800;
-    font-family: inherit; cursor: pointer;
+    border-radius: 999px; padding: 7px 2px; font-size: 12px; font-weight: 800;
+    font-family: inherit; cursor: pointer; white-space: nowrap;
   }
   .theme-row button.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
   h1 { text-align: center; font-size: 28px; margin: 8px 0 2px; letter-spacing: .04em; }
@@ -499,13 +499,13 @@
     "...WW....WW..."
   ];
   var PET_STAGES = [
-    { at: 0, name: "たまご", map: PET_EGG, size: 72 },
-    { at: 100, name: "あかちゃんうさぎ", map: PET_BABY, size: 84 },
-    { at: 1000, name: "こどもウサギ", map: PET_RABBIT, size: 96 },
-    { at: 5000, name: "うさぎ", map: PET_RABBIT, size: 112 },
-    { at: 10000, name: "リボンうさぎ", map: PET_RIBBON, size: 120 },
-    { at: 20000, name: "おうかんうさぎ", map: PET_CROWN, size: 128 },
-    { at: 50000, name: "てんしうさぎ", map: PET_ANGEL, size: 140 }
+    { at: 0, name: "たまご", map: PET_EGG, size: 52 },
+    { at: 100, name: "あかちゃんうさぎ", map: PET_BABY, size: 60 },
+    { at: 1000, name: "こどもウサギ", map: PET_RABBIT, size: 68 },
+    { at: 5000, name: "うさぎ", map: PET_RABBIT, size: 78 },
+    { at: 10000, name: "リボンうさぎ", map: PET_RIBBON, size: 84 },
+    { at: 20000, name: "おうかんうさぎ", map: PET_CROWN, size: 90 },
+    { at: 50000, name: "てんしうさぎ", map: PET_ANGEL, size: 98 }
   ];
   var petStageShown = -1;
   function renderPet(sum) {
