@@ -920,7 +920,8 @@
     { text: "「好き」ボタンを押してみて（長押しで連打もできるよ）", target: function () { return document.querySelector('.love[data-points="1"]'); } },
     { text: "ペットはタップで撫でられるよ。‹ › やスワイプで切り替えもできる", target: function () { return document.getElementById("petArea"); } },
     { text: "カレンダーは日ごとのポイント。濃い日ほどたくさん押した日だよ", info: true, target: function () { return document.querySelector(".calendar"); } },
-    { text: "さいごに「設定」を開いてみて。テーマやアプリ化はここだよ", target: function () { return document.getElementById("settingsBtn"); } }
+    { text: "「設定」を開いてみて。テーマ変更はここだよ", target: function () { return document.getElementById("settingsBtn"); } },
+    { text: "「アプリ化」を押すとホーム画面に入れられるよ。出ないときはブラウザのメニューから「ホーム画面に追加」だよ", info: true, target: function () { return document.getElementById("installBtn"); } }
   ];
   function clearGuideTarget() {
     document.querySelectorAll(".guide-target").forEach(function (el) {
