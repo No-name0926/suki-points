@@ -162,6 +162,20 @@
   .pet-info { text-align: center; }
   .pet-name { font-weight: 800; font-size: 14px; }
   .pet-next { font-size: 11px; color: var(--muted); }
+  .zukan-btn {
+    border: 2px solid var(--border-soft); background: var(--card); color: var(--btn-text);
+    border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 800;
+    font-family: inherit; cursor: pointer; margin-top: 4px;
+  }
+  .zukan-item {
+    display: flex; align-items: center; gap: 14px; padding: 10px 12px;
+    border-radius: 16px; border: 2px solid transparent;
+  }
+  .zukan-item.current { border-color: var(--accent); background: var(--bar-bg); }
+  .zukan-item .art { width: 64px; text-align: center; line-height: 0; flex: none; }
+  .zukan-item .info { font-size: 13px; }
+  .zukan-item .info b { font-size: 14px; }
+  .zukan-item .info div { color: var(--muted); font-size: 12px; }
   button.reset {
     display: block; width: 100%; margin-top: 22px; border: none; border-radius: 999px;
     padding: 14px; font-size: 15px; font-weight: 800; font-family: inherit; cursor: pointer;
@@ -266,7 +280,23 @@
       <div class="pet-name" id="petName">ふたりのペット</div>
       <div class="pet-next" id="petNext"></div>
     </div>
+    <button id="zukanBtn" class="zukan-btn">ペット図鑑</button>
   </section>
+
+  <div class="modal-backdrop" id="zukanBackdrop" hidden>
+    <section class="settings modal">
+      <div class="modal-head">
+        <h2>ペット図鑑</h2>
+        <button id="zukanClose" aria-label="閉じる">✕</button>
+      </div>
+      <div class="set-row">
+        <span>ペット</span>
+        <div class="theme-row" id="speciesRow"></div>
+      </div>
+      <div class="pet-next" style="text-align:center;margin-bottom:8px">ペットを変えると、ふたりの画面で一緒に変わるよ</div>
+      <div id="zukanList"></div>
+    </section>
+  </div>
 
   <section class="total">
     <div class="label">ふたりの合計</div>
@@ -401,7 +431,7 @@
   // ---- state ----
   // presses: [{id, player, label, points, ts}] — merged by id, so two phones
   // pressing at the same time never lose points.
-  var state = { epoch: 0, names: ["りくと", "ゆな"], namesAt: 0, presses: [] };
+  var state = { epoch: 0, names: ["りくと", "ゆな"], namesAt: 0, pet: "rabbit", petAt: 0, presses: [] };
   try {
     var saved = JSON.parse(localStorage.getItem(storageKey) || "null");
     if (saved && Array.isArray(saved.presses)) state = saved;
@@ -453,8 +483,11 @@
   }
 
 
-  // ---- pet (pixel rabbit, grows with total points) ----
-  var PET_COLORS = { W: "#ffffff", P: "#ffb7cd", B: "#3a2a33", R: "#e5457b", G: "#fbbf24", S: "#bae6fd", C: "#fff1f2" };
+  // ---- pet (pixel pet, grows with total points, shared by both) ----
+  var PET_COLORS = {
+    W: "#ffffff", P: "#ffb7cd", B: "#3a2a33", R: "#e5457b", G: "#fbbf24",
+    S: "#bae6fd", O: "#f6a04d", C: "#fff3e0", T: "#b07a4f", K: "#333333"
+  };
   var PET_EGG = [
     "....WWWW....",
     "..WWWWWWWW..",
@@ -465,100 +498,153 @@
     ".WWWWWWWWWW.",
     "..WWWWWWWW.."
   ];
-  var PET_BABY = [
-    ".WW......WW.",
-    "WPPW....WPPW",
-    ".WWWWWWWWWW.",
-    "WWWWWWWWWWWW",
-    "WWBBWWWWBBWW",
-    "WWWWWPPWWWWW",
-    "WPWWWWWWWWPW",
-    ".WWWWWWWWWW.",
-    "..WW....WW.."
+  var SPECIES = {
+    rabbit: {
+      label: "うさぎ",
+      baby: [
+        ".WW......WW.",
+        "WPPW....WPPW",
+        ".WWWWWWWWWW.",
+        "WWWWWWWWWWWW",
+        "WWBBWWWWBBWW",
+        "WWWWWPPWWWWW",
+        "WPWWWWWWWWPW",
+        ".WWWWWWWWWW.",
+        "..WW....WW.."
+      ],
+      adult: [
+        "..WW......WW..",
+        ".WPPW....WPPW.",
+        ".WPPW....WPPW.",
+        ".WPPW....WPPW.",
+        "..WWWWWWWWWW..",
+        ".WWWWWWWWWWWW.",
+        "WWWWWWWWWWWWWW",
+        "WWBBWWWWWWBBWW",
+        "WWWWWWPPWWWWWW",
+        "WPWWWWWWWWWWPW",
+        ".WWWWWWWWWWWW.",
+        "..WWWWWWWWWW..",
+        "...WW....WW..."
+      ]
+    },
+    cat: {
+      label: "ねこ",
+      baby: [
+        "OO........OO",
+        "OPO......OPO",
+        ".OOOOOOOOOO.",
+        "OOOOOOOOOOOO",
+        "OOBBOOOOBBOO",
+        "OOOOOPPOOOOO",
+        "OPOOOOOOOOOP",
+        ".OOOOOOOOOO.",
+        "..OO....OO.."
+      ],
+      adult: [
+        "OO..........OO",
+        "OPOO......OOPO",
+        "OOOOOOOOOOOOOO",
+        "OOOOOOOOOOOOOO",
+        "OOBBOOOOOOBBOO",
+        "OOOOOOCCOOOOOO",
+        "B.OOOOCCOOO.B",
+        "OPOOOOOOOOOOP",
+        ".OOOOOOOOOOOO.",
+        "..OOOOOOOOOO..",
+        "...OO....OO..."
+      ]
+    },
+    dog: {
+      label: "いぬ",
+      baby: [
+        ".CCCCCCCCCC.",
+        "TTCCCCCCCCTT",
+        "TTCCBBCCBBTT",
+        ".TCCCPPCCCT.",
+        "..CCCCCCCC..",
+        "...CC..CC..."
+      ],
+      adult: [
+        "....CCCCCC....",
+        "..CCCCCCCCCC..",
+        ".TTCCCCCCCCTT.",
+        ".TTCCCCCCCCTT.",
+        ".TTCCBBCCBBTT.",
+        "..CCCCBBCCCC..",
+        "..CCCCCCCCCC..",
+        "...CCCCCCCC...",
+        "....CC..CC...."
+      ]
+    },
+    panda: {
+      label: "ぱんだ",
+      baby: [
+        "KK........KK",
+        "KKK......KKK",
+        ".WWWWWWWWWW.",
+        "WWKKWWWWKKWW",
+        "WWKWWWWWWKWW",
+        "WWWWWPPWWWWW",
+        ".WWWWWWWWWW.",
+        "..WW....WW.."
+      ],
+      adult: [
+        "KKK........KKK",
+        "KKKK......KKKK",
+        ".WWWWWWWWWWWW.",
+        "WWWWWWWWWWWWWW",
+        "WWKKKWWWWKKKWW",
+        "WWKWKWWWWKWKWW",
+        "WWKKKWWWWKKKWW",
+        "WWWWWWBBWWWWWW",
+        "WPWWWWWWWWWWPW",
+        ".WWWWWWWWWWWW.",
+        "..WWWWWWWWWW..",
+        "...WW....WW..."
+      ]
+    }
+  };
+  var PET_STAGE_DEFS = [
+    { at: 0, suffix: "たまご", size: 52 },
+    { at: 100, suffix: "あかちゃん", size: 60 },
+    { at: 1000, suffix: "こども", size: 68 },
+    { at: 5000, suffix: "", size: 78 },
+    { at: 10000, suffix: "リボン", size: 84 },
+    { at: 20000, suffix: "おうかん", size: 90 },
+    { at: 50000, suffix: "てんし", size: 98 }
   ];
-  var PET_RABBIT = [
-    "..WW......WW..",
-    ".WPPW....WPPW.",
-    ".WPPW....WPPW.",
-    ".WPPW....WPPW.",
-    "..WWWWWWWWWW..",
-    ".WWWWWWWWWWWW.",
-    "WWWWWWWWWWWWWW",
-    "WWBBWWWWWWBBWW",
-    "WWWWWWPPWWWWWW",
-    "WPWWWWWWWWWWPW",
-    ".WWWWWWWWWWWW.",
-    "..WWWWWWWWWW..",
-    "...WW....WW..."
-  ];
-  var PET_RIBBON = [
-    "..WW......WW..",
-    ".WPPW....WPPW.",
-    ".WPPW....WPPW.",
-    ".WPPW.RRRWPPW.",
-    "..WWWWRRWWWW..",
-    ".WWWWWWWWWWWW.",
-    "WWWWWWWWWWWWWW",
-    "WWBBWWWWWWBBWW",
-    "WWWWWWPPWWWWWW",
-    "WPWWWWWWWWWWPW",
-    ".WWWWWWWWWWWW.",
-    "..WWWWWWWWWW..",
-    "...WW....WW..."
-  ];
-  var PET_CROWN = [
-    "....G.GG.G....",
-    "....GGGGGG....",
-    "..WW......WW..",
-    ".WPPW....WPPW.",
-    ".WPPW....WPPW.",
-    "..WWWWWWWWWW..",
-    ".WWWWWWWWWWWW.",
-    "WWWWWWWWWWWWWW",
-    "WWBBWWWWWWBBWW",
-    "WWWWWWPPWWWWWW",
-    "WPWWWWWWWWWWPW",
-    ".WWWWWWWWWWWW.",
-    "..WWWWWWWWWW..",
-    "...WW....WW..."
-  ];
-  var PET_ANGEL = [
-    "....GGGGGG....",
-    "..WW......WW..",
-    ".WPPW....WPPW.",
-    "SSWPPW..WPPWSS",
-    "SSSWWWWWWWWSSS",
-    ".SSWWWWWWWWSS.",
-    "..WWWWWWWWWW..",
-    "WWBBWWWWWWBBWW",
-    "WWWWWWPPWWWWWW",
-    "WPWWWWWWWWWWPW",
-    ".WWWWWWWWWWWW.",
-    "..WWWWWWWWWW..",
-    "...WW....WW..."
-  ];
-  var PET_STAGES = [
-    { at: 0, name: "たまご", map: PET_EGG, size: 52 },
-    { at: 100, name: "あかちゃんうさぎ", map: PET_BABY, size: 60 },
-    { at: 1000, name: "こどもウサギ", map: PET_RABBIT, size: 68 },
-    { at: 5000, name: "うさぎ", map: PET_RABBIT, size: 78 },
-    { at: 10000, name: "リボンうさぎ", map: PET_RIBBON, size: 84 },
-    { at: 20000, name: "おうかんうさぎ", map: PET_CROWN, size: 90 },
-    { at: 50000, name: "てんしうさぎ", map: PET_ANGEL, size: 98 }
-  ];
-  var petStageShown = -1;
-  function renderPet(sum) {
-    var idx = 0;
-    PET_STAGES.forEach(function (st, i) { if (sum >= st.at) idx = i; });
-    var stage = PET_STAGES[idx];
-    var next = PET_STAGES[idx + 1];
-    document.getElementById("petName").textContent = "ふたりのペット・" + stage.name;
-    document.getElementById("petNext").textContent = next
-      ? "あと" + (next.at - sum) + "pで「" + next.name + "」に育つよ"
-      : "最終形態！すごい！";
-    if (idx === petStageShown) return;
-    petStageShown = idx;
-    var rows = stage.map, h = rows.length, w = rows[0].length;
+  function petStageName(species, idx) {
+    if (idx === 0) return "たまご";
+    var suf = PET_STAGE_DEFS[idx].suffix;
+    return (suf ? suf : "") + SPECIES[species].label;
+  }
+  function overlayRibbon(map) {
+    var rows = map.slice();
+    var y = Math.min(3, rows.length - 1);
+    var row = rows[y].split("");
+    var cx = Math.floor(row.length / 2);
+    row[cx - 1] = "R"; row[cx] = "R"; row[cx + 1] = "R";
+    rows[y] = row.join("");
+    return rows;
+  }
+  function petMap(species, idx) {
+    if (idx === 0) return PET_EGG;
+    var sp = SPECIES[species] || SPECIES.rabbit;
+    if (idx === 1) return sp.baby;
+    if (idx === 4) return overlayRibbon(sp.adult);
+    if (idx === 5) return ["....G.GG.G....", "....GGGGGG...."].concat(sp.adult);
+    if (idx === 6) {
+      var rows = ["....GGGGGG...."].concat(sp.adult);
+      return rows.map(function (row, i) {
+        if (i >= 3 && i <= 5) return "SS" + row + "SS";
+        return ".." + row + "..";
+      });
+    }
+    return sp.adult;
+  }
+  function petSvg(species, idx, size) {
+    var rows = petMap(species, idx), h = rows.length, w = rows[0].length;
     var rects = "";
     rows.forEach(function (row, y) {
       row.split("").forEach(function (ch, x) {
@@ -567,15 +653,87 @@
         }
       });
     });
-    document.getElementById("petArt").innerHTML =
-      '<svg width="' + stage.size + '" height="' + Math.round(stage.size * h / w) +
+    return '<svg width="' + size + '" height="' + Math.round(size * h / w) +
       '" viewBox="0 0 ' + w + " " + h + '" shape-rendering="crispEdges" ' +
       'style="filter:drop-shadow(0 4px 8px rgba(90,40,70,.25))">' + rects + "</svg>";
   }
+  function currentSpecies() {
+    return SPECIES[state.pet] ? state.pet : "rabbit";
+  }
+  function petStageIndex(sum) {
+    var idx = 0;
+    PET_STAGE_DEFS.forEach(function (st, i) { if (sum >= st.at) idx = i; });
+    return idx;
+  }
+  var petShownKey = "";
+  function renderPet(sum) {
+    var species = currentSpecies();
+    var idx = petStageIndex(sum);
+    var next = PET_STAGE_DEFS[idx + 1];
+    document.getElementById("petName").textContent =
+      "ふたりのペット・" + petStageName(species, idx);
+    document.getElementById("petNext").textContent = next
+      ? "あと" + (next.at - sum) + "pで「" + petStageName(species, idx + 1) + "」に育つよ"
+      : "最終形態！すごい！";
+    var key = species + ":" + idx;
+    if (key === petShownKey) return;
+    petShownKey = key;
+    document.getElementById("petArt").innerHTML = petSvg(species, idx, PET_STAGE_DEFS[idx].size);
+  }
   document.getElementById("petArea").addEventListener("click", function (ev) {
+    if (ev.target.id === "zukanBtn") return;
     burst(3, ev.clientX, ev.clientY, true);
     playSound(10, false);
     if (navigator.vibrate) navigator.vibrate(20);
+  });
+
+  // ---- pet zukan ----
+  var zukanBackdrop = document.getElementById("zukanBackdrop");
+  function renderZukan() {
+    var species = currentSpecies();
+    var sum = totals().sum;
+    var idx = petStageIndex(sum);
+    var row = document.getElementById("speciesRow");
+    row.innerHTML = "";
+    Object.keys(SPECIES).forEach(function (id) {
+      var b = document.createElement("button");
+      b.textContent = SPECIES[id].label;
+      b.className = id === species ? "selected" : "";
+      b.addEventListener("click", function () {
+        if (state.pet === id) return;
+        state.pet = id;
+        state.petAt = Date.now();
+        petShownKey = "";
+        render();
+        renderZukan();
+        publishState();
+        toast("ペットを" + SPECIES[id].label + "にしたよ");
+      });
+      row.appendChild(b);
+    });
+    var list = document.getElementById("zukanList");
+    list.innerHTML = "";
+    PET_STAGE_DEFS.forEach(function (st, i) {
+      var div = document.createElement("div");
+      div.className = "zukan-item" + (i === idx ? " current" : "");
+      div.innerHTML = '<div class="art"></div><div class="info"><b></b><div></div></div>';
+      div.querySelector(".art").innerHTML = petSvg(species, i, 56);
+      div.querySelector("b").textContent = petStageName(species, i) + (i === idx ? "（いまここ）" : "");
+      div.querySelector(".info div").textContent =
+        st.at === 0 ? "はじまり" : "合計" + st.at.toLocaleString() + "pで進化";
+      list.appendChild(div);
+    });
+  }
+  document.getElementById("zukanBtn").addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    renderZukan();
+    zukanBackdrop.hidden = false;
+  });
+  document.getElementById("zukanClose").addEventListener("click", function () {
+    zukanBackdrop.hidden = true;
+  });
+  zukanBackdrop.addEventListener("click", function (ev) {
+    if (ev.target === zukanBackdrop) zukanBackdrop.hidden = true;
   });
 
   // ---- calendar ----
@@ -849,6 +1007,11 @@
       if (incoming.namesAt > state.namesAt) {
         state.names = incoming.names;
         state.namesAt = incoming.namesAt;
+        added = true;
+      }
+      if ((incoming.petAt || 0) > (state.petAt || 0)) {
+        state.pet = incoming.pet;
+        state.petAt = incoming.petAt;
         added = true;
       }
       if (added) publishState(); // share the merged union back
@@ -1232,7 +1395,7 @@
       if (!confirm("いまのポイントをバックアップの内容に戻す？")) return;
       state = {
         epoch: state.epoch + 1, names: data.names,
-        namesAt: Date.now(), presses: presses
+        namesAt: Date.now(), pet: state.pet, petAt: state.petAt, presses: presses
       };
       render();
       publishState();
@@ -1245,7 +1408,7 @@
   document.getElementById("resetBtn").addEventListener("click", function () {
     if (!confirm("ポイントを全部0に戻す？ふたりとも消えるよ")) return;
     if (!confirm("本当にいいの？いまの合計は" + totals().sum + "pだよ。消したら戻せないよ")) return;
-    state = { epoch: state.epoch + 1, names: state.names, namesAt: state.namesAt, presses: [] };
+    state = { epoch: state.epoch + 1, names: state.names, namesAt: state.namesAt, pet: state.pet, petAt: state.petAt, presses: [] };
     render();
     publishState();
     toast("リセットしたよ");
