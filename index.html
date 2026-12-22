@@ -98,7 +98,8 @@
   .player .p { font-size: 30px; font-weight: 800; color: var(--accent); line-height: 1.2; }
   .player .counts {
     font-size: 11px; color: var(--muted);
-    display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin-top: 4px;
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 2px 4px; margin-top: 4px;
+    white-space: nowrap; font-size: clamp(9px, 2.8vw, 11px);
   }
   .player .lead { font-size: 11px; font-weight: 800; color: #f59e0b; min-height: 14px; }
   .who { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
@@ -230,6 +231,13 @@
   }
   .modal-head h2 { font-size: 24px; margin: 0; }
   .settings.modal.invite-modal { margin-top: 38vh; }
+  .join-input {
+    width: 100%; box-sizing: border-box; border: 2px solid var(--border-soft);
+    border-radius: 16px; padding: 14px 16px; font-size: 18px; font-weight: 800;
+    font-family: inherit; text-align: center; color: var(--text);
+    background: var(--card-soft); margin: 4px 0 16px; outline: none;
+  }
+  .join-input:focus { border-color: var(--accent); }
   .backup-info { color: var(--muted); font-weight: 700; font-size: 14px; line-height: 1.9; margin: 6px 0 14px; }
   .backup-info b { color: var(--text); }
   .invite-label { text-align: center; color: var(--muted); font-weight: 700; margin: 10px 0 2px; }
@@ -478,6 +486,18 @@
         <button id="restoreBtn">読み込み</button>
       </div>
       <button id="backupClose" class="faint-close">閉じる</button>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="joinBackdrop" hidden>
+    <section class="settings modal invite-modal" role="dialog" aria-modal="true" aria-label="部屋に参加">
+      <div class="modal-head"><h2>部屋に参加</h2></div>
+      <p class="invite-label">部屋コード</p>
+      <input id="joinInput" class="join-input" type="text" placeholder="コードを貼り付け" autocomplete="off" autocapitalize="none">
+      <div class="set-buttons invite-buttons">
+        <button id="joinCancel">やめる</button>
+        <button id="joinGo">参加</button>
+      </div>
     </section>
   </div>
 
@@ -973,8 +993,18 @@
     if (event.target === this) this.hidden = true;
   });
   document.getElementById("joinBtn").addEventListener("click", function () {
-    var input = prompt("参加する部屋のコードを入れてね（リンクの #room= の後ろの文字）");
-    if (!input) return;
+    document.getElementById("joinInput").value = "";
+    document.getElementById("joinBackdrop").hidden = false;
+    setTimeout(function () { document.getElementById("joinInput").focus(); }, 80);
+  });
+  document.getElementById("joinCancel").addEventListener("click", function () {
+    document.getElementById("joinBackdrop").hidden = true;
+  });
+  document.getElementById("joinBackdrop").addEventListener("click", function (event) {
+    if (event.target === this) this.hidden = true;
+  });
+  document.getElementById("joinGo").addEventListener("click", function () {
+    var input = document.getElementById("joinInput").value;
     var match = input.match(/room=([A-Za-z0-9_-]+)/);
     var code = match ? match[1] : input.trim();
     if (!/^[A-Za-z0-9_-]{3,64}$/.test(code)) { toast("そのコードは使えないよ"); return; }
@@ -1012,7 +1042,7 @@
       bar.hidden = true;
       guideStep = -1;
       localStorage.setItem("suki-points:guideSeen", "1");
-      ["settingsBackdrop", "inviteBackdrop", "backupBackdrop", "zukanBackdrop"].forEach(function (id) {
+      ["settingsBackdrop", "inviteBackdrop", "backupBackdrop", "joinBackdrop", "zukanBackdrop"].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.hidden = true;
       });
