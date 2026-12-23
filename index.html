@@ -317,6 +317,10 @@
     55% { transform: translateY(0) scale(1.03, .96); }
   }
   .pet-info { text-align: center; }
+  .snowflake { position: fixed; top: -12px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 6px rgba(255,255,255,.9); pointer-events: none; z-index: 40;
+    animation: snowFall linear infinite; }
+  @keyframes snowFall { to { transform: translate3d(24px, 105vh, 0); } }
   .pet-name { font-weight: 800; font-size: 14px; }
   .pet-next { font-size: 11px; color: var(--muted); }
   .zukan-btn {
@@ -804,7 +808,7 @@
   // ---- pet (pixel pet, grows with total points, shared by both) ----
   var PET_COLORS = {
     W: "#ffffff", P: "#ffb7cd", B: "#3a2a33", R: "#e5457b", G: "#fbbf24",
-    S: "#bae6fd", O: "#f6a04d", C: "#fff3e0", T: "#b07a4f", K: "#333333"
+    S: "#bae6fd", O: "#f6a04d", C: "#fff3e0", T: "#b07a4f", K: "#333333", X: "#e11d48"
   };
   var PET_EGG = [
     "....WWWW....",
@@ -1005,8 +1009,28 @@
     panda: { face: "W", baby: [[2, 3], [9, 3]], adult: [[3, 5], [10, 5]],
       clearBaby: [[2, 3, 1, 2], [9, 3, 1, 2]], clearAdult: [[2, 4, 3, 3], [9, 4, 3, 3]] }
   };
+  function isChristmas() {
+    var d = new Date();
+    return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25);
+  }
   function petSvg(species, idx, size, happy) {
-    var rows = petMap(species, idx).slice(), h = rows.length, w = rows[0].length;
+    var rows = petMap(species, idx).slice();
+    if (isChristmas()) {
+      // 12/24・25だけサンタ帽（図鑑も同じ）
+      var w0 = rows[0].length, cx0 = Math.floor(w0 / 2) + (idx === 0 || species === "dog" ? 0 : 3);
+      function hatRow(cells) {
+        var r = new Array(w0).fill(".");
+        cells.forEach(function (c) { if (c[0] >= 0 && c[0] < w0) r[c[0]] = c[1]; });
+        return r.join("");
+      }
+      rows = [
+        hatRow([[cx0 + 3, "W"]]),
+        hatRow([[cx0 + 1, "X"], [cx0 + 2, "X"], [cx0 + 3, "X"]]),
+        hatRow([[cx0 - 1, "X"], [cx0, "X"], [cx0 + 1, "X"], [cx0 + 2, "X"]]),
+        hatRow([[cx0 - 2, "W"], [cx0 - 1, "W"], [cx0, "W"], [cx0 + 1, "W"], [cx0 + 2, "W"]])
+      ].concat(rows);
+    }
+    var h = rows.length, w = rows[0].length;
     if (happy && idx > 0 && PET_FACE[species]) {
       // 喜んだ顔: 目を閉じ目（^ ^）にして、ほっぺをピンクに
       var spec = PET_FACE[species];
@@ -1135,7 +1159,10 @@
     var species = currentSpecies();
     ensurePetPoints(totals().sum);
     var idx = petStageIndex(speciesPoints(species));
-    var lines = PET_LINES[idx] || PET_LINES[0];
+    var lines = (PET_LINES[idx] || PET_LINES[0]).slice();
+    if (isChristmas()) lines = lines.concat(idx === 0
+      ? ["（クリスマス…はやく会いたい）", "（サンタさん、ぼくも連れてって）"]
+      : ["メリークリスマス！{c}！", "サンタ帽、似合う？", "ふたりのクリスマス、ぼくも一緒！"]);
     var line = lines[Math.floor(Math.random() * lines.length)];
     if (lines.length > 1 && line === petLastLine)
       line = lines[(lines.indexOf(line) + 1) % lines.length];
@@ -2603,6 +2630,19 @@
     toast("リセットしたよ");
   });
 
+  if (isChristmas()) {
+    for (var si = 0; si < 28; si++) {
+      var flake = document.createElement("div");
+      flake.className = "snowflake";
+      var sz = 3 + Math.random() * 5;
+      flake.style.width = flake.style.height = sz + "px";
+      flake.style.left = Math.random() * 100 + "vw";
+      flake.style.opacity = 0.45 + Math.random() * 0.5;
+      flake.style.animationDuration = 7 + Math.random() * 8 + "s";
+      flake.style.animationDelay = -Math.random() * 12 + "s";
+      document.body.appendChild(flake);
+    }
+  }
   render();
   connect();
 })();
