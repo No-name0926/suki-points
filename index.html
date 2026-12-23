@@ -711,9 +711,10 @@
   var params = new URLSearchParams(location.hash.replace(/^#/, ""));
   var room = params.get("room");
   if (!room) {
-    room = randomRoom();
+    room = localStorage.getItem("suki-points:lastRoom") || randomRoom();
     history.replaceState(null, "", "#room=" + room);
   }
+  localStorage.setItem("suki-points:lastRoom", room);
   var topicState = "suki-points/v1/" + room + "/state";
   var topicEvent = "suki-points/v1/" + room + "/event";
   var topicPresence = "suki-points/v1/" + room + "/presence";
