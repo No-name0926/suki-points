@@ -1009,14 +1009,31 @@
     panda: { face: "W", baby: [[2, 3], [9, 3]], adult: [[3, 5], [10, 5]],
       clearBaby: [[2, 3, 1, 2], [9, 3, 1, 2]], clearAdult: [[2, 4, 3, 3], [9, 4, 3, 3]] }
   };
-  function isChristmas() {
-    var d = new Date();
-    return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25);
+  function currentEvent() {
+    var d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+    if (m === 12 && (day === 24 || day === 25)) return "xmas";
+    if (m === 1 && day <= 3) return "newyear";
+    if (m === 2 && day === 14) return "valentine";
+    if (m === 3 && day === 14) return "whiteday";
+    if (m === 7 && day === 7) return "tanabata";
+    if (m === 10 && day === 31) return "halloween";
+    if (m === 12 && day === 31) return "omisoka";
+    return null;
   }
+  function isChristmas() { return currentEvent() === "xmas"; }
+  var EVENT_HAT = { xmas: "X", newyear: "G", valentine: "R", whiteday: "S", tanabata: "S", halloween: "O", omisoka: "G" };
+  var EVENT_LINES = {
+    newyear: ["あけましておめでとう！{c}！", "今年もふたりと一緒！", "お年玉は好きポイントで！"],
+    valentine: ["バレンタインだよ！{c}！", "チョコより甘いふたりだね", "好きをいっぱい押してね"],
+    whiteday: ["ホワイトデー！{c}！", "お返しは好きポイントで", "ふたりとも真っ白な気持ちだね"],
+    tanabata: ["七夕だよ！{c}！", "ふたりの願いが叶いますように", "星に願いを込めて押してね"],
+    halloween: ["ハロウィン！{c}！", "トリック・オア・トリート！", "仮装、似合う？"],
+    omisoka: ["大晦日だよ！{c}！", "今年もありがとう", "来年もふたりと一緒！"]
+  };
   function petSvg(species, idx, size, happy) {
     var rows = petMap(species, idx).slice();
-    if (isChristmas()) {
-      // 12/24・25だけサンタ帽（図鑑も同じ）
+    if (currentEvent()) {
+      // イベント日だけ帽子（図鑑も同じ）
       var w0 = rows[0].length, cx0 = Math.floor(w0 / 2) + (idx === 0 || species === "dog" ? 0 : 3);
       function hatRow(cells) {
         var r = new Array(w0).fill(".");
@@ -1025,8 +1042,8 @@
       }
       rows = [
         hatRow([[cx0 + 3, "W"]]),
-        hatRow([[cx0 + 1, "X"], [cx0 + 2, "X"], [cx0 + 3, "X"]]),
-        hatRow([[cx0 - 1, "X"], [cx0, "X"], [cx0 + 1, "X"], [cx0 + 2, "X"]]),
+        hatRow([[cx0 + 1, EVENT_HAT[currentEvent()]], [cx0 + 2, EVENT_HAT[currentEvent()]], [cx0 + 3, EVENT_HAT[currentEvent()]]]),
+        hatRow([[cx0 - 1, EVENT_HAT[currentEvent()]], [cx0, EVENT_HAT[currentEvent()]], [cx0 + 1, EVENT_HAT[currentEvent()]], [cx0 + 2, EVENT_HAT[currentEvent()]]]),
         hatRow([[cx0 - 2, "W"], [cx0 - 1, "W"], [cx0, "W"], [cx0 + 1, "W"], [cx0 + 2, "W"]])
       ].concat(rows);
     }
@@ -1163,6 +1180,8 @@
     if (isChristmas()) lines = lines.concat(idx === 0
       ? ["（クリスマス…はやく会いたい）", "（サンタさん、ぼくも連れてって）"]
       : ["メリークリスマス！{c}！", "サンタ帽、似合う？", "ふたりのクリスマス、ぼくも一緒！"]);
+    else if (currentEvent() && EVENT_LINES[currentEvent()])
+      lines = lines.concat(EVENT_LINES[currentEvent()]);
     var line = lines[Math.floor(Math.random() * lines.length)];
     if (lines.length > 1 && line === petLastLine)
       line = lines[(lines.indexOf(line) + 1) % lines.length];
@@ -2630,7 +2649,7 @@
     toast("リセットしたよ");
   });
 
-  if (isChristmas()) {
+  if (currentEvent()) {
     for (var si = 0; si < 28; si++) {
       var flake = document.createElement("div");
       flake.className = "snowflake";
@@ -2638,6 +2657,8 @@
       flake.style.width = flake.style.height = sz + "px";
       flake.style.left = Math.random() * 100 + "vw";
       flake.style.opacity = 0.45 + Math.random() * 0.5;
+      var evColors = { xmas: "#ffffff", newyear: "#fbbf24", valentine: "#f472a0", whiteday: "#bae6fd", tanabata: "#fde68a", halloween: "#f6a04d", omisoka: "#fbbf24" };
+      flake.style.background = evColors[currentEvent()] || "#ffffff";
       flake.style.animationDuration = 7 + Math.random() * 8 + "s";
       flake.style.animationDelay = -Math.random() * 12 + "s";
       document.body.appendChild(flake);
