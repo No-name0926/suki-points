@@ -993,8 +993,35 @@
     }
     return sp.adult;
   }
+  var petHappyUntil = 0;
   function petSvg(species, idx, size) {
-    var rows = petMap(species, idx), h = rows.length, w = rows[0].length;
+    var rows = petMap(species, idx).slice(), h = rows.length, w = rows[0].length;
+    if (Date.now() < petHappyUntil && idx > 0) {
+      // 喜んだ顔: 目を閉じ目（^ ^）にして、ほっぺをピンクに
+      rows = rows.map(function (row) { return row.split(""); });
+      var eyeCells = [];
+      rows.forEach(function (row, y) {
+        row.forEach(function (ch, x) {
+          if (ch === "K" && y >= 2 && y <= h - 4 && x >= 2 && x <= w - 3) eyeCells.push([x, y]);
+        });
+      });
+      eyeCells.forEach(function (c) { rows[c[1]][c[0]] = "W"; });
+      if (eyeCells.length) {
+        var ys = eyeCells.map(function (c) { return c[1]; });
+        var midY = Math.round(ys.reduce(function (a, b) { return a + b; }, 0) / ys.length);
+        var left = eyeCells.filter(function (c) { return c[0] < w / 2; });
+        var right = eyeCells.filter(function (c) { return c[0] >= w / 2; });
+        [left, right].forEach(function (side) {
+          if (!side.length) return;
+          var xs = side.map(function (c) { return c[0]; });
+          var cx = Math.round(xs.reduce(function (a, b) { return a + b; }, 0) / xs.length);
+          if (rows[midY]) { rows[midY][cx - 1] = "K"; rows[midY][cx + 1] = "K"; }
+          if (rows[midY - 1]) rows[midY - 1][cx] = "K";
+          if (rows[midY + 2]) { rows[midY + 2][cx - 1] = "P"; rows[midY + 2][cx] = "P"; }
+        });
+      }
+      rows = rows.map(function (row) { return row.join(""); });
+    }
     var rects = "";
     rows.forEach(function (row, y) {
       row.split("").forEach(function (ch, x) {
@@ -1086,7 +1113,7 @@
 
   var PET_CRY = { rabbit: "ぴょん", cat: "にゃー", dog: "わん", panda: "ぱんだ" };
   var PET_LINES = [
-    ["……こんこん。だれかいる？","まだねむいよ〜","{c}……あれ、まだたまごだった","あったかい。もう少しで出るかも","ふたりの声、聞こえてるよ"],
+    ["（はやく生まれたい…）","（あったかい…）","（ふたりの声がする…）","（もう少しで出られるかな）","（こんこん…）"],
     ["{c}！はじめまして！","うまれたよ！よろしくね","ふたりとも、だいすき","ミルクほしいな〜","てくてく…あ、転んだ"],
     ["{c}！あそぼあそぼ！","ぼく、大きくなったでしょ","好きポイント、もっとためて！","ふたりを見てるとにこにこする","今日もいっぱい押してね"],
     ["{c}。立派になったでしょ","ふたりの好きで育ったんだよ","もう子ども扱いしないでね","いつもありがとう","次はリボンがほしいな"],
@@ -1104,6 +1131,10 @@
     var lines = PET_LINES[idx] || PET_LINES[0];
     var line = lines[Math.floor(Math.random() * lines.length)];
     line = line.replace("{c}", PET_CRY[species] || "");
+    petHappyUntil = Date.now() + 1800;
+    petShownKey = "";
+    renderPet(totals().sum);
+    setTimeout(function () { petShownKey = ""; renderPet(totals().sum); }, 1900);
     var el = document.getElementById("petSpeech");
     el.textContent = line;
     el.hidden = false;
