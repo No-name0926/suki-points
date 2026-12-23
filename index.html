@@ -994,32 +994,38 @@
     return sp.adult;
   }
   var petHappyUntil = 0;
-  function petSvg(species, idx, size) {
+  // 喜んだ顔の目位置（素のマップ座標）。目は B、ぱんだだけ K の目の模様
+  var PET_FACE = {
+    rabbit: { face: "W", baby: [[2, 4], [9, 4]], adult: [[2, 7], [11, 7]],
+      clearBaby: [[2, 4, 2, 1], [8, 4, 2, 1]], clearAdult: [[2, 7, 2, 1], [10, 7, 2, 1]] },
+    cat: { face: "O", baby: [[2, 4], [9, 4]], adult: [[2, 4], [11, 4]],
+      clearBaby: [[2, 4, 2, 1], [8, 4, 2, 1]], clearAdult: [[2, 4, 2, 1], [10, 4, 2, 1]] },
+    dog: { face: "C", baby: [[4, 2], [9, 2]], adult: [[4, 4], [9, 4]],
+      clearBaby: [[4, 2, 2, 1], [8, 2, 2, 1]], clearAdult: [[4, 4, 2, 1], [8, 4, 2, 1]] },
+    panda: { face: "W", baby: [[2, 3], [9, 3]], adult: [[3, 5], [10, 5]],
+      clearBaby: [[2, 3, 1, 2], [9, 3, 1, 2]], clearAdult: [[2, 4, 3, 3], [9, 4, 3, 3]] }
+  };
+  function petSvg(species, idx, size, happy) {
     var rows = petMap(species, idx).slice(), h = rows.length, w = rows[0].length;
-    if (Date.now() < petHappyUntil && idx > 0) {
+    if (happy && idx > 0 && PET_FACE[species]) {
       // 喜んだ顔: 目を閉じ目（^ ^）にして、ほっぺをピンクに
+      var spec = PET_FACE[species];
+      var base = idx === 1 ? SPECIES[species].baby : SPECIES[species].adult;
+      var dx = Math.round((w - base[0].length) / 2); // 羽根の分だけ右にずれる
+      var dy = h - base.length; // 王冠・リボンの分だけ下にずれる
       rows = rows.map(function (row) { return row.split(""); });
-      var eyeCells = [];
-      rows.forEach(function (row, y) {
-        row.forEach(function (ch, x) {
-          if (ch === "K" && y >= 2 && y <= h - 4 && x >= 2 && x <= w - 3) eyeCells.push([x, y]);
-        });
-      });
-      eyeCells.forEach(function (c) { rows[c[1]][c[0]] = "W"; });
-      if (eyeCells.length) {
-        var ys = eyeCells.map(function (c) { return c[1]; });
-        var midY = Math.round(ys.reduce(function (a, b) { return a + b; }, 0) / ys.length);
-        var left = eyeCells.filter(function (c) { return c[0] < w / 2; });
-        var right = eyeCells.filter(function (c) { return c[0] >= w / 2; });
-        [left, right].forEach(function (side) {
-          if (!side.length) return;
-          var xs = side.map(function (c) { return c[0]; });
-          var cx = Math.round(xs.reduce(function (a, b) { return a + b; }, 0) / xs.length);
-          if (rows[midY]) { rows[midY][cx - 1] = "K"; rows[midY][cx + 1] = "K"; }
-          if (rows[midY - 1]) rows[midY - 1][cx] = "K";
-          if (rows[midY + 2]) { rows[midY + 2][cx - 1] = "P"; rows[midY + 2][cx] = "P"; }
-        });
+      function put(x, y, ch) {
+        if (rows[y] && x >= 0 && x < rows[y].length) rows[y][x] = ch;
       }
+      (idx === 1 ? spec.clearBaby : spec.clearAdult).forEach(function (r) {
+        for (var yy = 0; yy < r[3]; yy++)
+          for (var xx = 0; xx < r[2]; xx++) put(r[0] + xx + dx, r[1] + yy + dy, spec.face);
+      });
+      (idx === 1 ? spec.baby : spec.adult).forEach(function (eye) {
+        var cx = eye[0] + dx, cy = eye[1] + dy;
+        put(cx - 1, cy, "K"); put(cx + 1, cy, "K"); put(cx, cy - 1, "K");
+        put(cx - 1, cy + 2, "P"); put(cx, cy + 2, "P");
+      });
       rows = rows.map(function (row) { return row.join(""); });
     }
     var rects = "";
@@ -1080,7 +1086,7 @@
     if (key !== petShownKey) {
       petShownKey = key;
       document.getElementById("petArt").innerHTML =
-        petSvg(species, idx, PET_STAGE_DEFS[idx].size);
+        petSvg(species, idx, PET_STAGE_DEFS[idx].size, Date.now() < petHappyUntil);
       var dots = document.getElementById("petDots");
       dots.innerHTML = "";
       Object.keys(SPECIES).forEach(function (id) {
@@ -1096,7 +1102,7 @@
   document.getElementById("petNextBtn").addEventListener("click", function (ev) {
     ev.stopPropagation(); cyclePet(1);
   });
-  var petSwipeX = null, petSwipeY = null;
+  var petSwipeX = null, petSwipeY = null, petSwipedAt = 0;
   var petAreaEl = document.getElementById("petArea");
   petAreaEl.addEventListener("touchstart", function (ev) {
     petSwipeX = ev.changedTouches[0].clientX;
@@ -1108,6 +1114,7 @@
     var dy = ev.changedTouches[0].clientY - petSwipeY;
     petSwipeX = petSwipeY = null;
     if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    petSwipedAt = Date.now(); // 直後の click でセリフが出ないように
     cyclePet(dx < 0 ? 1 : -1);
   }, { passive: true });
 
@@ -1123,13 +1130,16 @@
     ["{c}！星みたいに輝いてる？","ふたりの好き、宇宙級だね","きらきらが止まらないよ","伝説までもうすぐだよ","ずっと一緒だよ"],
     ["{c}！！でんせつになったよ！","ふたりの愛は永遠だね","ここまで育ててくれてありがとう","もう何も怖くないよ","これからも、ずっとふたりと一緒"]
   ];
-  var petSpeechTimer = null;
+  var petSpeechTimer = null, petLastLine = "";
   function petSpeak() {
     var species = currentSpecies();
     ensurePetPoints(totals().sum);
     var idx = petStageIndex(speciesPoints(species));
     var lines = PET_LINES[idx] || PET_LINES[0];
     var line = lines[Math.floor(Math.random() * lines.length)];
+    if (lines.length > 1 && line === petLastLine)
+      line = lines[(lines.indexOf(line) + 1) % lines.length];
+    petLastLine = line;
     line = line.replace("{c}", PET_CRY[species] || "");
     petHappyUntil = Date.now() + 1800;
     petShownKey = "";
@@ -1143,6 +1153,7 @@
   }
   document.getElementById("petArea").addEventListener("click", function (ev) {
     if (ev.target.id === "zukanBtn") return;
+    if (Date.now() - petSwipedAt < 400) return; // スワイプで切り替えただけ
     petSpeak();
     burst(3, ev.clientX, ev.clientY, true);
     playSound(10, false);
