@@ -301,6 +301,13 @@
     border: none; background: none; color: var(--muted); font-size: 30px; font-weight: 800;
     font-family: inherit; cursor: pointer; padding: 8px 10px; line-height: 1;
   }
+  .pet-speech {
+    display: inline-block; background: var(--card); border: 2px solid var(--border-soft);
+    border-radius: 16px; padding: 8px 14px; margin: 6px auto 2px;
+    font-size: 14px; font-weight: 800; color: var(--ink); position: relative;
+  }
+  .pet-speech[hidden] { display: none; }
+  .pet { text-align: center; }
   .pet-dots { display: flex; gap: 6px; justify-content: center; margin: 2px 0 4px; }
   .pet-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--border-soft); }
   .pet-dots span.on { background: var(--accent); }
@@ -501,6 +508,7 @@
       <div id="petArt"></div>
       <button id="petNextBtn" class="pet-arrow" aria-label="次のペット">›</button>
     </div>
+    <div class="pet-speech" id="petSpeech" hidden></div>
     <div class="pet-dots" id="petDots"></div>
     <div class="pet-info">
       <div class="pet-name" id="petName">ふたりのペット</div>
@@ -1075,8 +1083,36 @@
     if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     cyclePet(dx < 0 ? 1 : -1);
   }, { passive: true });
+
+  var PET_CRY = { rabbit: "ぴょん", cat: "にゃー", dog: "わん", panda: "ぱんだ" };
+  var PET_LINES = [
+    ["……こんこん。だれかいる？","まだねむいよ〜","{c}……あれ、まだたまごだった","あったかい。もう少しで出るかも","ふたりの声、聞こえてるよ"],
+    ["{c}！はじめまして！","うまれたよ！よろしくね","ふたりとも、だいすき","ミルクほしいな〜","てくてく…あ、転んだ"],
+    ["{c}！あそぼあそぼ！","ぼく、大きくなったでしょ","好きポイント、もっとためて！","ふたりを見てるとにこにこする","今日もいっぱい押してね"],
+    ["{c}。立派になったでしょ","ふたりの好きで育ったんだよ","もう子ども扱いしないでね","いつもありがとう","次はリボンがほしいな"],
+    ["{c}！リボン似合う？","かわいいって言って！","ふたりのおかげだよ","おしゃれって楽しいね","次はおうかん、がんばろう"],
+    ["{c}。王冠の重みが心地いい","ふたりはぼくの誇りだよ","ここまで来たね、すごいよ","もっと上を目指そう","王様気分、最高！"],
+    ["{c}…天使の羽、ふわふわだよ","ふたりを空から見守ってるね","好きが光になってるよ","幸せってこういうことだね","次の星まであと少し"],
+    ["{c}！星みたいに輝いてる？","ふたりの好き、宇宙級だね","きらきらが止まらないよ","伝説までもうすぐだよ","ずっと一緒だよ"],
+    ["{c}！！でんせつになったよ！","ふたりの愛は永遠だね","ここまで育ててくれてありがとう","もう何も怖くないよ","これからも、ずっとふたりと一緒"]
+  ];
+  var petSpeechTimer = null;
+  function petSpeak() {
+    var species = currentSpecies();
+    ensurePetPoints(totals().sum);
+    var idx = petStageIndex(speciesPoints(species));
+    var lines = PET_LINES[idx] || PET_LINES[0];
+    var line = lines[Math.floor(Math.random() * lines.length)];
+    line = line.replace("{c}", PET_CRY[species] || "");
+    var el = document.getElementById("petSpeech");
+    el.textContent = line;
+    el.hidden = false;
+    clearTimeout(petSpeechTimer);
+    petSpeechTimer = setTimeout(function () { el.hidden = true; }, 3500);
+  }
   document.getElementById("petArea").addEventListener("click", function (ev) {
     if (ev.target.id === "zukanBtn") return;
+    petSpeak();
     burst(3, ev.clientX, ev.clientY, true);
     playSound(10, false);
     if (navigator.vibrate) navigator.vibrate(20);
