@@ -1738,17 +1738,32 @@
   // ---- chat ----
   var chatMessages = [];
   var chatSeen = {};
+  var chatClearedAt = 0;
+  var chatDeleted = {};
+  var staleCleanupSent = {};
   try {
+    var savedMeta = JSON.parse(localStorage.getItem("suki-points:chatMeta:" + room) || "null");
+    if (savedMeta) {
+      chatClearedAt = Number(savedMeta.clearedAt) || 0;
+      (savedMeta.deleted || []).forEach(function (id) { chatDeleted[id] = true; });
+    }
     var savedChat = JSON.parse(localStorage.getItem("suki-points:chat:" + room) || "[]");
     if (Array.isArray(savedChat)) {
-      chatMessages = savedChat;
+      chatMessages = savedChat.filter(function (m) {
+        return m && m.id && m.ts > chatClearedAt && !chatDeleted[m.id];
+      });
       chatMessages.forEach(function (m) { chatSeen[m.id] = true; });
     }
   } catch (e) { /* ignore */ }
   function saveChatLocal() {
-    try { localStorage.setItem("suki-points:chat:" + room, JSON.stringify(chatMessages.slice(-100))); } catch (e) { /* ignore */ }
+    try {
+      localStorage.setItem("suki-points:chat:" + room, JSON.stringify(chatMessages.slice(-100)));
+      localStorage.setItem("suki-points:chatMeta:" + room, JSON.stringify({
+        clearedAt: chatClearedAt,
+        deleted: Object.keys(chatDeleted).slice(-200)
+      }));
+    } catch (e) { /* ignore */ }
   }
-  var chatClearedAt = 0;
   var typingTimer = null;
   var replyTarget = null;
   var menuTarget = null;
@@ -1787,7 +1802,9 @@
     addBtn("返信", "", function () { setReply(m); });
     if (m.player === me) {
       addBtn("削除", "danger", function () {
+        chatDeleted[m.id] = true;
         chatMessages = chatMessages.filter(function (x) { return x.id !== m.id; });
+        saveChatLocal();
         renderChat();
         if (client && client.connected) {
           client.publish(topicChat, JSON.stringify({ del: m.id, player: me }), { qos: 0 });
@@ -1798,12 +1815,13 @@
     row.after(menu);
   }
   function attachMsgGestures(div, m) {
-    var startX = 0, startY = 0, dx = 0, longTimer = null, moved = false;
+    var startX = 0, startY = 0, dx = 0, longTimer = null, moved = false, menuShownAt = 0;
     div.addEventListener("touchstart", function (ev) {
       var t = ev.changedTouches[0];
       startX = t.clientX; startY = t.clientY; dx = 0; moved = false;
       longTimer = setTimeout(function () {
         if (!moved) {
+          menuShownAt = Date.now();
           showInlineMenu(div, m);
           if (navigator.vibrate) navigator.vibrate(20);
         }
@@ -1841,6 +1859,10 @@
     div.addEventListener("touchcancel", endTouch);
     div.addEventListener("contextmenu", function (ev) {
       ev.preventDefault();
+      // Android fires contextmenu right after our touch long-press timer;
+      // without this guard it toggles the menu straight back off.
+      if (Date.now() - menuShownAt < 1000) return;
+      menuShownAt = Date.now();
       showInlineMenu(div, m);
     });
   }
@@ -1860,7 +1882,9 @@
   document.getElementById("msgDelete").addEventListener("click", function () {
     document.getElementById("msgMenuBackdrop").hidden = true;
     if (!menuTarget || menuTarget.player !== me) return;
+    chatDeleted[menuTarget.id] = true;
     chatMessages = chatMessages.filter(function (m) { return m.id !== menuTarget.id; });
+    saveChatLocal();
     renderChat();
     if (client && client.connected) {
       client.publish(topicChat, JSON.stringify({ del: menuTarget.id, player: me }), { qos: 0 });
@@ -1921,7 +1945,9 @@
   }
   function handleChat(data) {
     if (data.del) {
+      chatDeleted[data.del] = true;
       chatMessages = chatMessages.filter(function (m) { return m.id !== data.del; });
+      saveChatLocal();
       renderChat();
       return;
     }
@@ -1931,6 +1957,7 @@
         target.readBy = target.readBy || [];
         if (target.readBy.indexOf(data.player) === -1) {
           target.readBy.push(data.player);
+          saveChatLocal();
           renderChat();
           publishChatLog();
         }
@@ -1956,11 +1983,16 @@
       }
       if (data.restoredAt && data.restoredAt > chatClearedAt) {
         chatClearedAt = 0;
+        chatDeleted = {};
         chatMessages = [];
         chatSeen = {};
       }
+      var droppedIds = [];
       data.messages.forEach(function (m) {
-        if (!m || !m.id || m.ts <= chatClearedAt) return;
+        if (!m || !m.id || m.ts <= chatClearedAt || chatDeleted[m.id]) {
+          if (m && m.id) droppedIds.push(m.id);
+          return;
+        }
         if (!chatSeen[m.id]) { chatSeen[m.id] = true; chatMessages.push(m); }
         else if (Array.isArray(m.readBy)) {
           var existing = chatMessages.find(function (x) { return x.id === m.id; });
@@ -1973,13 +2005,29 @@
         }
       });
       chatMessages.sort(function (a, b) { return a.ts - b.ts; });
+      // Opening the app counts as reading: mark the partner's messages
+      // read even when they arrived via the retained log, not live.
+      var markedRead = false;
+      if (me !== -1) {
+        chatMessages.forEach(function (m) {
+          if (m.player !== me) {
+            m.readBy = m.readBy || [];
+            if (m.readBy.indexOf(me) === -1) { m.readBy.push(me); markedRead = true; }
+          }
+        });
+      }
       saveChatLocal();
       renderChat();
       // 相手の古い保存で自分のメッセージが消えないよう、合体したものを送り返す
-      if (chatMessages.length > data.messages.length) publishChatLog();
+      // Clean the retained log once per stale set; an old-version partner
+      // re-publishing its union must not bounce this back and forth.
+      var staleKey = droppedIds.sort().join(",");
+      var cleanStale = droppedIds.length && !staleCleanupSent[staleKey];
+      if (cleanStale) staleCleanupSent[staleKey] = true;
+      if (markedRead || cleanStale || chatMessages.length > data.messages.length) publishChatLog();
       return;
     }
-    if (data.id && data.ts > chatClearedAt && !chatSeen[data.id]) {
+    if (data.id && data.ts > chatClearedAt && !chatDeleted[data.id] && !chatSeen[data.id]) {
       chatSeen[data.id] = true;
       chatMessages.push(data);
       saveChatLocal();
@@ -2419,9 +2467,11 @@
       if (data.theme && typeof applyTheme === "function") applyTheme(data.theme);
       if (Array.isArray(data.chat)) {
         chatClearedAt = 0;
+        chatDeleted = {};
         chatMessages = data.chat;
         chatSeen = {};
         chatMessages.forEach(function (m) { chatSeen[m.id] = true; });
+        saveChatLocal();
         renderChat();
         publishChatLog({ restoredAt: Date.now() });
       }
@@ -2454,6 +2504,7 @@
     chatClearedAt = Date.now();
     chatMessages = [];
     chatSeen = {};
+    saveChatLocal();
     renderChat();
     document.getElementById("chatTyping").hidden = true;
     document.getElementById("chatJump").hidden = true;
